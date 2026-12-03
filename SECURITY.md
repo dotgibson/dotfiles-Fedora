@@ -12,8 +12,8 @@ is the one it shows. Core's own [`SECURITY.md`](https://github.com/dotgibson/dot
 ## Reporting a vulnerability
 
 Please **do not open a public issue** for a security problem. Use GitHub's
-[private vulnerability reporting](https://github.com/dotgibson/dotfiles-Fedora/security/advisories/new),
-or email <garrettallen2@gmail.com>. Expect an acknowledgement within a few days.
+[private vulnerability reporting](https://github.com/dotgibson/dotfiles-Fedora/security/advisories/new).
+Expect an acknowledgement within a few days.
 
 ## Secrets: none are stored here
 
