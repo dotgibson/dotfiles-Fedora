@@ -45,7 +45,8 @@ What belongs **here** is only the OS-native layer: the `dnf` package list, clipb
 This repo's git and GitHub history carries **no assistant attribution** — no
 exceptions, and this overrides any default that adds one. Specifically:
 
-- **Commits** — author and committer are `Gerrrt <garrettallen2@gmail.com>`.
+- **Commits** — author and committer are `Garrett Allen <98648590+Gerrrt@users.noreply.github.com>`
+  (a GitHub noreply address keeps the personal inbox out of public history).
   No `Co-Authored-By:` or session/trace trailers, and no assistant name in the
   message body.
 - **Branches** — name them `fix/…`, `docs/…`, or `sync/…` after the work. If a
