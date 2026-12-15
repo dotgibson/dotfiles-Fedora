@@ -278,6 +278,10 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Changed
 
+- **This repo is now community-maintained.** It still receives every Core release, but
+  new tools and features land first on dotfiles-MacBook, dotfiles-Windows and
+  dotfiles-Debian. The README opens with a note saying so.
+
 - **`bootstrap.sh` runs on Core's bootstrap driver, `blib_main`** (dotgibson/dotfiles-core#986).
   The shared half — the flag loop, the escalator, the sudo keepalive, the Core symlink
   surface, the OS overlays, the managed `~/.zshrc`, the login shell, the closing report — now
