@@ -278,6 +278,10 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Changed
 
+- **Lighter CI for a community-maintained repo.** The weekly scheduled runs of the
+  bootstrap and package checks are gone, and so is the weekly Claude routine. Every check
+  still runs on pull requests and pushes, so a Core sync PR is gated as before.
+
 - **`bootstrap.sh` runs on Core's bootstrap driver, `blib_main`** (dotgibson/dotfiles-core#986).
   The shared half — the flag loop, the escalator, the sudo keepalive, the Core symlink
   surface, the OS overlays, the managed `~/.zshrc`, the login shell, the closing report — now
