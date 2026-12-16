@@ -278,6 +278,9 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Changed
 
+- **This repo is now community-maintained.** It still receives every Core release, but
+  new tools and features land first on dotfiles-MacBook, dotfiles-Windows and
+  dotfiles-Debian. The README opens with a note saying so.
 - **Lighter CI for a community-maintained repo.** The weekly scheduled runs of the
   bootstrap and package checks are gone, and so is the weekly Claude routine. Every check
   still runs on pull requests and pushes, so a Core sync PR is gated as before.
