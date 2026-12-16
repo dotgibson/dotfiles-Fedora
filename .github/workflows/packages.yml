@@ -47,10 +47,9 @@ on:
   push:
     branches: [main]
     paths: ['install/packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
-  schedule:
-    # Sat 07:00 UTC — an hour ahead of the web showcase (08:00) and the OS-repo Claude
-    # routine (09:00), so the fleet never draws on the same slot.
-    - cron: "0 7 * * 6"
+  # No schedule: this repo is community-maintained (see README). An upstream package
+  # change now surfaces on the next PR, usually the Core sync PR, or on a hand run
+  # from the Actions tab.
   workflow_dispatch:
 
 permissions:

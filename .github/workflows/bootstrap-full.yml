@@ -21,9 +21,9 @@
 name: bootstrap-full
 
 on:
-  schedule:
-    # Sun 06:00 UTC — off the fleet's Sat slots, and a long run has the weekend to itself.
-    - cron: "0 6 * * 0"
+  # No schedule: this repo is community-maintained (see README). An upstream package
+  # change now surfaces on the next PR, usually the Core sync PR, or on a hand run
+  # from the Actions tab.
   workflow_dispatch:
     inputs:
       image:
