@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: 📖 Documentation
-    url: https://dotgibson.github.io/dotfiles-web/docs/repos/dotfiles-Fedora
+    url: https://dotgibson.g3rt.com/docs/repos/dotfiles-Fedora
     about: The documentation hub for this layer, including the porting matrix.
   - name: 🧩 Shared config (zsh, tmux, nvim, git, starship)
     url: https://github.com/dotgibson/dotfiles-core/issues
