@@ -11,6 +11,16 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ## [Unreleased]
 
+### Added
+
+- **`./bootstrap.sh --desktop` installs the i3 desktop, reached over RDP**
+  (`install/desktop-packages.txt`, `bootstrap_desktop()`). The configs, the bar's font and
+  the services are Core's (`core/linux-desktop/`), so this needs the Core release that ships
+  them; before it, the flag is unknown.
+- **A terminal on the desktop gets its own tmux session**, through `DOTFILES_TMUX_SESSION`,
+  instead of mirroring an ssh login. Closing the auto-attached session now ends the login
+  rather than switching to another session.
+
 ### Fixed
 
 - **The package-name gate is green on F45 again, and shfmt still lands there.** Since

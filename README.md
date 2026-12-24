@@ -147,6 +147,7 @@ changes nothing:
 | `--dry-run`         | Print the full plan (packages *and* symlinks); mutate nothing      |
 | `--links-only`      | Re-link only — no `dnf`, no downloads                              |
 | `--no-flatpak`      | Skip Flathub (WSL, headless/server boxes)                          |
+| `--desktop`         | Also install the i3 desktop, reached over RDP                      |
 | `--only` / `--skip` | Restrict wiring to module groups: `zsh nvim tmux git prompt tools` |
 | `--strict`          | Exit non-zero if any best-effort step failed                       |
 | `--force-os`        | Allow a Fedora-*like* distro (RHEL/Alma/Rocky/Nobara)              |

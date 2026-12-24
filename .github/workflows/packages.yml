@@ -43,10 +43,10 @@ on:
     # the plain-runner suite exits at its `dnf` guard, so a change to the dnf half is only
     # ever exercised here. Without it the F43 `--` probe fix could not reach the F43 leg it
     # fixed, which is how a probe that erred on one dnf5 stayed red there unnoticed.
-    paths: ['install/packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
+    paths: ['install/packages.txt', 'install/desktop-packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
   push:
     branches: [main]
-    paths: ['install/packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
+    paths: ['install/packages.txt', 'install/desktop-packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
   # No schedule: this repo is community-maintained (see README). An upstream package
   # change now surfaces on the next PR, usually the Core sync PR, or on a hand run
   # from the Actions tab.
@@ -106,3 +106,12 @@ jobs:
         # test-floor script, so `make test` locally exercises exactly what CI does. See
         # the two-probe rationale in the script's header (wget → wget2-wget on F42+).
         run: ./test/check-packages.sh install/packages.txt
+
+      # The names `./bootstrap.sh --desktop` installs. `!cancelled()`, so a red main list
+      # does not hide this one.
+      - name: Resolve every desktop package name
+        if: ${{ !cancelled() }}
+        env:
+          BLOCKING: ${{ matrix.blocking }}
+          RELEASE: ${{ matrix.release }}
+        run: ./test/check-packages.sh install/desktop-packages.txt
