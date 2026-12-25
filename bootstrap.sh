@@ -300,6 +300,38 @@ bootstrap_check() {
     blib_say "would warn: neovim is below the >=$NEOVIM_FLOOR floor nvim-treesitter needs (no automatic fix — see the warning at the end of a real run)"
 }
 
+# ── the desktop (--desktop) ───────────────────────────────────────────────────
+# Declaring this is what turns Core's --desktop on: the packages here, then Core installs the
+# bar's font, enables xrdp and links the configs (core/linux-desktop/README.md).
+# shellcheck disable=SC2329
+bootstrap_desktop() {
+  blib_say "desktop packages (from install/desktop-packages.txt)"
+  local -a pkgs=()
+  blib_read_pkgs_into pkgs "$DOTFILES/install/desktop-packages.txt" || {
+    note_fail "desktop: install/desktop-packages.txt is not readable — no desktop packages installed"
+    return 0
+  }
+  local p
+  if ((IS_ATOMIC)); then
+    # Same rule as the main list: rpm-ostree refuses a name the base image already has.
+    local -a todo=()
+    for p in "${pkgs[@]}"; do rpm -q "$p" >/dev/null 2>&1 || todo+=("$p"); done
+    ((${#todo[@]})) || return 0
+    if priv rpm-ostree install --idempotent "${todo[@]}"; then
+      ATOMIC_STAGED=$((ATOMIC_STAGED + ${#todo[@]}))
+      blib_warn "desktop: layered into the next deployment — reboot, then re-run with --desktop to enable xrdp"
+    else
+      note_fail "desktop: rpm-ostree install failed — retry later: ${BLIB_SU:+$BLIB_SU }rpm-ostree install --idempotent ${todo[*]}"
+    fi
+    return 0
+  fi
+  priv dnf -y install --skip-unavailable "${pkgs[@]}" || note_fail "desktop: dnf install did not complete"
+  # --skip-unavailable drops a missing name without a word, so ask rpm afterwards.
+  for p in "${pkgs[@]}"; do
+    rpm -q --whatprovides "$p" >/dev/null 2>&1 || note_fail "desktop package '$p' — did not install"
+  done
+}
+
 bootstrap_provision() {
   # ── PATH: make the presence guards below tell the TRUTH ─────────────────────
   # Every `command -v <tool>` guard in this function decides whether to spend MINUTES

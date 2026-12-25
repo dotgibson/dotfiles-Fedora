@@ -165,24 +165,27 @@ _ver_lt() { # <a> <b>
 # the copy can drift the moment someone bumps one and not the other — and a stale floor is
 # worse than no floor, because it reads as verified. Assert the two agree; this is the
 # piece that keeps the rest from rotting.
-[[ -f bootstrap.sh ]] || { bad "bootstrap.sh is not beside this test — the floors cannot be anchored"; exit 1; }
-declare -A FLOOR_SOURCE=([tree-sitter-cli]=TREESITTER_FLOOR [neovim]=NEOVIM_FLOOR)
-for p in "${!FLOOR_SOURCE[@]}"; do
-  var="${FLOOR_SOURCE[$p]}"
-  # FLUSH-LEFT and DOUBLE-QUOTED in bootstrap.sh is a contract, not a style: indent it,
-  # single-quote it or move it into a function and this reads empty — at which point the
-  # gate declares itself unanchored and fails loud rather than passing on nothing.
-  want="$(sed -n "s/^${var}=\"\([^\"]*\)\".*/\1/p" bootstrap.sh | head -1)"
-  have="${PKG_MIN[$p]:-}"
-  [[ -n "$want" ]] || { bad "bootstrap.sh no longer defines $var — this gate's floor for $p is unanchored"; exit 1; }
-  [[ -n "$have" ]] || { bad "install/packages.txt dropped the '# min:' on $p, but bootstrap.sh still sets $var=$want"; exit 1; }
-  [[ "$have" == "$want" ]] || {
-    bad "floor disagreement on $p: install/packages.txt says min:$have, bootstrap.sh says $var=$want"
-    bad "One of the two was bumped without the other. They must match."
-    exit 1
-  }
-done
-say "floors anchored to bootstrap.sh: tree-sitter-cli>=${PKG_MIN[tree-sitter-cli]} neovim>=${PKG_MIN[neovim]}"
+# Only the main list carries them; install/desktop-packages.txt declares no floors.
+if [[ "$manifest" == install/packages.txt ]]; then
+  [[ -f bootstrap.sh ]] || { bad "bootstrap.sh is not beside this test — the floors cannot be anchored"; exit 1; }
+  declare -A FLOOR_SOURCE=([tree-sitter-cli]=TREESITTER_FLOOR [neovim]=NEOVIM_FLOOR)
+  for p in "${!FLOOR_SOURCE[@]}"; do
+    var="${FLOOR_SOURCE[$p]}"
+    # FLUSH-LEFT and DOUBLE-QUOTED in bootstrap.sh is a contract, not a style: indent it,
+    # single-quote it or move it into a function and this reads empty — at which point the
+    # gate declares itself unanchored and fails loud rather than passing on nothing.
+    want="$(sed -n "s/^${var}=\"\([^\"]*\)\".*/\1/p" bootstrap.sh | head -1)"
+    have="${PKG_MIN[$p]:-}"
+    [[ -n "$want" ]] || { bad "bootstrap.sh no longer defines $var — this gate's floor for $p is unanchored"; exit 1; }
+    [[ -n "$have" ]] || { bad "install/packages.txt dropped the '# min:' on $p, but bootstrap.sh still sets $var=$want"; exit 1; }
+    [[ "$have" == "$want" ]] || {
+      bad "floor disagreement on $p: install/packages.txt says min:$have, bootstrap.sh says $var=$want"
+      bad "One of the two was bumped without the other. They must match."
+      exit 1
+    }
+  done
+  say "floors anchored to bootstrap.sh: tree-sitter-cli>=${PKG_MIN[tree-sitter-cli]} neovim>=${PKG_MIN[neovim]}"
+fi
 
 command -v dnf >/dev/null 2>&1 || {
   say "no dnf on this host — skipping (run .github/workflows/packages.yml for the real answer)"

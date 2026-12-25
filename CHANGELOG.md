@@ -155,6 +155,14 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Added
 
+- **`./bootstrap.sh --desktop` installs the i3 desktop, reached over RDP**
+  (`install/desktop-packages.txt`, `bootstrap_desktop()`). The configs, the bar's font and
+  the services are Core's (`core/linux-desktop/`), so this needs the Core release that ships
+  them; before it, the flag is unknown.
+- **A terminal on the desktop gets its own tmux session**, through `DOTFILES_TMUX_SESSION`,
+  instead of mirroring an ssh login. Closing the auto-attached session now ends the login
+  rather than switching to another session.
+
 - **`jc` is installed from dnf** (dotgibson/dotfiles-core#1208). `jc` converts the output of
   common commands (`ps`, `df`, `dig`, `ip`, ...) to JSON for `jq`/`yq`. Fedora packages it on
   every supported release — `jc` 1.26.0 on F43, F44, F45 and rawhide (F46), shipping
