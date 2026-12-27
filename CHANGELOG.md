@@ -13,6 +13,8 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Fixed
 
+- **`dotsync` finds this checkout wherever it was cloned**, instead of assuming
+  `~/dotfiles-Fedora`.
 - **The package-name gate is green on F45 again, and shfmt still lands there.** Since
   `fedora:latest` became F45 (2026-10-20), `tealdeer`, `procs` and `shfmt` no longer
   resolve: the first two are orphaned (already documented), and shfmt is packaged through
@@ -155,6 +157,8 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Added
 
+- **The desktop shows the Fedora release's own wallpaper** (`install/desktop-packages.txt`), so a box
+  is recognisable at a glance over RDP.
 - **`./bootstrap.sh --desktop` installs the i3 desktop, reached over RDP**
   (`install/desktop-packages.txt`, `bootstrap_desktop()`). The configs, the bar's font and
   the services are Core's (`core/linux-desktop/`), so this needs the Core release that ships

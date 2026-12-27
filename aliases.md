@@ -43,7 +43,7 @@ edition's; on an atomic box `up` (Core) upgrades through the same declaration.
 | ---------- | ------------------------------------- | -------------------- |
 | `pbcopy`   | `clip`                                | clip available       |
 | `pbpaste`  | `clip-paste`                          | clip-paste available |
-| `dotsync`  | `cd ~/dotfiles-Fedora`                | always               |
+| `dotsync`  | `cd` to this checkout                 | always               |
 | `opsignin` | `eval "$(op signin)"`                 | 1Password CLI        |
 | `localip`  | `ip -brief -4 addr show scope global` | always               |
 | `open`     | `explorer.exe`                        | WSL2                 |
