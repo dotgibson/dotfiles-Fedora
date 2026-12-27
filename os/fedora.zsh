@@ -31,7 +31,14 @@ command -v clip-paste >/dev/null && alias pbpaste='clip-paste'
 # every shell the very files Core arranged to autoload from fpath instead.
 
 # ── conveniences ──────────────────────────────────────────────────────────────
-alias dotsync='cd "$HOME/dotfiles-Fedora"'              # jump to this repo
+# This checkout, wherever it was cloned: the layer is sourced through a symlink into the repo.
+_fedora_repo="${${(%):-%N}:A:h:h}"
+if [[ -d "$_fedora_repo/os" && -f "$_fedora_repo/bootstrap.sh" ]]; then
+  alias dotsync="cd ${(q)_fedora_repo}"
+else
+  alias dotsync='cd "$HOME/dotfiles-Fedora"'   # fallback: the documented clone path
+fi
+unset _fedora_repo
 command -v op >/dev/null 2>&1 && alias opsignin='eval "$(op signin)"'
 alias localip='ip -brief -4 addr show scope global'     # iface + LAN IP(s)
 
