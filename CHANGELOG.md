@@ -157,6 +157,8 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Added
 
+- **Bazzite: `./bootstrap.sh --home-only`** installs everything inside your home folder, with
+  no admin rights. The Fedora check accepts Fedora-like systems for that kind of install.
 - **Enterprise Linux 9 and 10 are supported: RHEL, Rocky, AlmaLinux, Oracle Linux and CentOS
   Stream.** `--force-os` used to offer them, but the run stopped at its first package install
   with nothing linked, because dnf 4 rejects `--skip-unavailable`. They now need no flag. The

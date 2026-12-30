@@ -146,11 +146,17 @@ changes nothing:
 | ------------------- | ------------------------------------------------------------------ |
 | `--dry-run`         | Print the full plan (packages *and* symlinks); mutate nothing      |
 | `--links-only`      | Re-link only — no `dnf`, no downloads                              |
+| `--home-only`       | Everything in your home folder, no admin rights (Bazzite)          |
 | `--no-flatpak`      | Skip Flathub (WSL, headless/server boxes)                          |
 | `--desktop`         | Also install the i3 desktop, reached over RDP                      |
 | `--only` / `--skip` | Restrict wiring to module groups: `zsh nvim tmux git prompt tools` |
 | `--strict`          | Exit non-zero if any best-effort step failed                       |
 | `--force-os`        | Allow another Fedora-*like* distro (Nobara, Amazon Linux, EL 8)    |
+
+**On Bazzite**, or any Fedora or Enterprise Linux box where you have no admin rights, run
+`./bootstrap.sh --home-only`. It downloads the tools into `~/.local`, checks each one's
+SHA-256, and never asks for a password. Open a new terminal afterwards. Later runs remember
+the choice.
 
 **Enterprise Linux 9 and 10** (RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream) work
 with no flag. There the bootstrap enables EPEL and CRB instead of RPM Fusion, and gets what
