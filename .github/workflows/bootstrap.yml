@@ -92,3 +92,25 @@ jobs:
       provision_stub: true
       provisioner: atomic
       packages_check: dnf -q provides
+
+  # ── Enterprise Linux (RHEL, Rocky, AlmaLinux, Oracle Linux) ─────────────────────────
+  # dnf 4, EPEL + CRB, and install/el-tools.tsv for what those lack. The oldest and the
+  # newest supported major version, on two different rebuilds. Without these legs the tier
+  # was offered behind --force-os and stopped at its first dnf call with nothing linked.
+  # Package names are resolved by packages.yml, which knows what el-tools.tsv covers, so
+  # there is no packages_check here. NOT required status checks.
+  enterprise-9:
+    uses: dotgibson/dotfiles-core/.github/workflows/bootstrap-test.yml@v7
+    with:
+      image: rockylinux/rockylinux:9
+      prep: 'dnf install -y -q bash zsh'
+      provision_stub: true
+      bootstrap_timeout: 90
+
+  enterprise-10:
+    uses: dotgibson/dotfiles-core/.github/workflows/bootstrap-test.yml@v7
+    with:
+      image: almalinux:10
+      prep: 'dnf install -y -q bash zsh'
+      provision_stub: true
+      bootstrap_timeout: 90

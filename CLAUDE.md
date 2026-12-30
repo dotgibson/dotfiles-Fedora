@@ -27,6 +27,9 @@ What belongs **here** is only the OS-native layer: the `dnf` package list, clipb
 - `os/fedora.zsh` — clipboard + package-manager aliases for Fedora
 - `os/fedora.conf`, `os/fedora.gitconfig` — tmux + git OS overlays
 - `install/packages.txt` — Fedora package names
+- `install/el-tools.tsv` — the Enterprise Linux tier (RHEL/Rocky/Alma/Oracle/CentOS Stream
+  9 and 10): how each tool missing from AppStream + CRB + EPEL is installed. dnf 4 there
+  rejects `--skip-unavailable`, so installs go through `dnf_install_available`
 - `os/fedora.capabilities`, `os/fedora.atomic.capabilities` — the dnf and the rpm-ostree
   (Silverblue / Kinoite / bootc) declarations; `bootstrap.sh` links the one that matches the
   box, and `test/check-flavors.sh` gates the delta between them

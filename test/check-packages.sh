@@ -28,8 +28,14 @@
 # is a smoke test against whatever release you happen to track, which is why the release
 # in view is printed. On a non-Fedora host this skips cleanly (exit 0) rather than red —
 # a Debian dev box cannot answer the question and should not pretend to, and neither can
-# a RHEL/CentOS/Rocky box whose dnf resolves against a different archive (see the
+# an Amazon Linux box whose dnf resolves against a different archive (see the
 # /etc/os-release ID/ID_LIKE guard below).
+#
+# ENTERPRISE LINUX IS A SECOND ARCHIVE, not a second policy. On RHEL, Rocky, AlmaLinux, Oracle
+# Linux and CentOS Stream a name must resolve OR be listed in column 2 of
+# install/el-tools.tsv, which is where bootstrap.sh gets it instead. EPEL and CRB must
+# already be enabled (packages.yml does that), or most of the list reads as missing. Floors
+# are not judged there: bootstrap.sh never installs the floored names from EPEL.
 #
 # VERSION FLOORS ARE CHECKED TOO, per release. A name resolving is not the whole story for
 # a floored entry: dnf resolves `neovim` and `tree-sitter-cli` on every supported release
@@ -192,14 +198,24 @@ command -v dnf >/dev/null 2>&1 || {
   exit 0
 }
 
-# Presence of `dnf` is necessary but not sufficient: RHEL, CentOS Stream, Rocky, Alma and
-# Amazon Linux all ship dnf against DIFFERENT repos. Running these probes there would
-# label the result "Fedora <VERSION_ID>" and flag names that only Fedora carries (RPM
-# Fusion, COPR-only tools) as broken — a real Fedora question answered against the wrong
-# archive. Skip unless ID or ID_LIKE names fedora.
+# Presence of `dnf` is necessary but not sufficient: other distros ship dnf against
+# DIFFERENT repos, and a Fedora question answered from the wrong archive is noise. The
+# Enterprise Linux family is handled (see the header); anything else is skipped unless ID or
+# ID_LIKE names fedora.
+distro=Fedora
+declare -A EL_COVERED=()
 if [ -r /etc/os-release ]; then
   # shellcheck source=/etc/os-release
   . /etc/os-release
+  case "${ID:-}" in
+  rhel | rocky | almalinux | ol | centos)
+    distro="${NAME:-Enterprise Linux}"
+    while IFS=$'\t' read -r _ name _; do
+      [[ -n "$name" && "$name" != - ]] && EL_COVERED["$name"]=1
+    done < <(grep -v '^#' install/el-tools.tsv)
+    PKG_MIN=()
+    ;;
+  esac
   case " ${ID:-} ${ID_LIKE:-} " in
   *" fedora "*) : ;;
   *)
@@ -212,10 +228,10 @@ fi
 # Name the release so a local run's answer is interpretable. RELEASE from env wins so the
 # matrix workflow's label is what appears in the log; fall back to /etc/os-release.
 release="${RELEASE:-$(sed -n 's/^VERSION_ID=//p' /etc/os-release 2>/dev/null | head -1 | tr -d "\"'")}"
-say "checking ${#pkgs[@]} package names on Fedora ${release:-unknown}"
+say "checking ${#pkgs[@]} package names on $distro ${release:-unknown}"
 
 # GitHub Actions annotation, harmless outside CI.
-echo "::notice::checking ${#pkgs[@]} package names on Fedora ${release:-unknown}"
+echo "::notice::checking ${#pkgs[@]} package names on $distro ${release:-unknown}"
 
 missing=()
 virtual=()
@@ -226,6 +242,10 @@ for p in "${pkgs[@]}"; do
   if [ -n "$(dnf repoquery --whatprovides "$p" --qf '%{name}' 2>/dev/null)" ]; then
     echo "  $p -> provided virtually"
     virtual+=("$p")
+    continue
+  fi
+  if [[ -n "${EL_COVERED[$p]:-}" ]]; then
+    echo "  $p -> not in these repos; bootstrap.sh covers it (install/el-tools.tsv)"
     continue
   fi
   missing+=("$p")
@@ -303,12 +323,12 @@ done
 
 if ((${#floor_met[@]})); then
   echo
-  say "floors met on Fedora ${release:-unknown}:"
+  say "floors met on $distro ${release:-unknown}:"
   printf '    %s\n' "${floor_met[@]}"
 fi
 if ((${#floor_below[@]})); then
   echo
-  say "below floor on Fedora ${release:-unknown} — expected on an older release, NOT a failure here:"
+  say "below floor on $distro ${release:-unknown} — expected on an older release, NOT a failure here:"
   printf '    %s\n' "${floor_below[@]}"
   say "bootstrap.sh covers such a box: it cargo-builds tree-sitter-cli (VERSION-guarded, so"
   say "dnf's older RPM does not short-circuit it) and warns about neovim (NEOVIM_FLOOR)."
@@ -325,7 +345,7 @@ fi
 
 # ── the resolve pass's report ─────────────────────────────────────────────────
 if ((${#missing[@]} == 0)); then
-  ok "all ${#pkgs[@]} names resolve on Fedora ${release:-unknown}"
+  ok "all ${#pkgs[@]} names resolve on $distro ${release:-unknown}"
 else
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
@@ -340,7 +360,7 @@ cargo/go fallback in `bootstrap.sh` (the pattern already used for
 MD
     } >> "$GITHUB_STEP_SUMMARY"
   fi
-  bad "${#missing[@]} package name(s) did NOT resolve on Fedora ${release:-unknown}:"
+  bad "${#missing[@]} package name(s) did NOT resolve on $distro ${release:-unknown}:"
   printf '    %s\n' "${missing[@]}" >&2
 fi
 
@@ -352,10 +372,10 @@ fi
 # that stays deliberate rather than accidental.
 if ((${#missing[@]})); then
   if [ "${BLOCKING:-true}" != "true" ]; then
-    echo "::warning::${#missing[@]} package(s) do not resolve on Fedora ${release:-unknown}: ${missing[*]} — add a fallback before this reaches a stable release"
+    echo "::warning::${#missing[@]} package(s) do not resolve on $distro ${release:-unknown}: ${missing[*]} — add a fallback before this reaches a stable release"
     say "BLOCKING=false — advisory only, not failing"
   else
-    echo "::error::${#missing[@]} package(s) do not resolve on Fedora ${release:-unknown}: ${missing[*]}"
+    echo "::error::${#missing[@]} package(s) do not resolve on $distro ${release:-unknown}: ${missing[*]}"
     cat >&2 <<'EOF'
 
 A non-resolving name is one of:
@@ -370,9 +390,9 @@ fi
 
 if ((${#floor_fail[@]})); then
   echo
-  bad "${#floor_fail[@]} floor failure(s) on Fedora ${release:-unknown}:"
+  bad "${#floor_fail[@]} floor failure(s) on $distro ${release:-unknown}:"
   printf '    %s\n' "${floor_fail[@]}" >&2
-  echo "::error::floor failure on Fedora ${release:-unknown}: ${floor_fail[*]}"
+  echo "::error::floor failure on $distro ${release:-unknown}: ${floor_fail[*]}"
   bad "rawhide is the newest Fedora there is — below a floor HERE means the requirement is"
   bad "unsatisfiable on every Fedora, not just this one. Either Core's pin outran the"
   bad "ecosystem (lower TREESITTER_FLOOR/NEOVIM_FLOOR in bootstrap.sh and the matching"

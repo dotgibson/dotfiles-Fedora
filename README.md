@@ -150,7 +150,13 @@ changes nothing:
 | `--desktop`         | Also install the i3 desktop, reached over RDP                      |
 | `--only` / `--skip` | Restrict wiring to module groups: `zsh nvim tmux git prompt tools` |
 | `--strict`          | Exit non-zero if any best-effort step failed                       |
-| `--force-os`        | Allow a Fedora-*like* distro (RHEL/Alma/Rocky/Nobara)              |
+| `--force-os`        | Allow another Fedora-*like* distro (Nobara, Amazon Linux, EL 8)    |
+
+**Enterprise Linux 9 and 10** (RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream) work
+with no flag. There the bootstrap enables EPEL and CRB instead of RPM Fusion, and gets what
+they lack from the sources in `install/el-tools.tsv`. Neovim comes from upstream's own
+release, checksum-verified, because EPEL's is too old. `--desktop` is Fedora-only, and an
+image-mode (bootc) RHEL gets `--links-only`.
 
 It needs root only to install packages, and resolves that once — running as root
 (a container, a WSL first boot) works with no `sudo` installed at all. Existing files
@@ -168,6 +174,7 @@ prompt — comes from vendored Core; this repo owns the Fedora specifics:
   Core/OS symlink wiring (idempotent)
 - `install/packages.txt` — the `dnf` package list (modern CLI stack), verified against
   every supported Fedora release by the `packages` workflow
+- `install/el-tools.tsv` — where an Enterprise Linux box gets each tool its repos lack
 - `os/fedora.zsh` — clipboard + package-manager aliases → `~/.config/zsh/80-os.zsh`
 - `os/fedora.capabilities` / `os/fedora.atomic.capabilities` — the dnf and rpm-ostree
   declarations Core's `up`, update nudge and maint runner dispatch through; `bootstrap.sh`

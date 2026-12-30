@@ -1,0 +1,36 @@
+# dotfiles-Fedora/install/el-tools.tsv
+# The Enterprise Linux tier (RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream; 9 and 10):
+# how bootstrap.sh gets each tool that AppStream + CRB + EPEL do not carry on EVERY one of them.
+#
+# Read only on an EL box, after the dnf transaction. A tool already on PATH is skipped, so a
+# row for something only ONE major version lacks (eza is in EPEL 9 and not in 10) costs the
+# other nothing. test/check-packages.sh reads it too: on an EL box a name in
+# install/packages.txt must resolve OR be listed in column 2 here.
+#
+# TAB-separated:  <binary>  <name in packages.txt, or ->  <how>  <source>
+#   asset  Core's pinned, SHA-256-checked download (core/lib/tool-assets.tsv)
+#   cargo  a crates.io crate (EL's AppStream rust is current, so these build)
+#   go     a module path@version (EL's AppStream golang)
+#   pip    a PyPI package, installed --user
+#   self   an existing block in bootstrap.sh already covers it on every distro
+hyperfine	hyperfine	asset	hyperfine
+yazi	-	asset	yazi
+viddy	-	asset	viddy
+ouch	-	asset	ouch
+jnv	-	asset	jnv
+ast-grep	-	asset	ast-grep
+watchexec	-	asset	watchexec
+jj	-	asset	jj
+eza	eza	cargo	eza
+zoxide	zoxide	cargo	zoxide
+delta	git-delta	cargo	git-delta
+git-absorb	git-absorb	cargo	git-absorb
+lazygit	-	go	github.com/jesseduffield/lazygit@latest
+direnv	direnv	go	github.com/direnv/direnv/v2@latest
+glow	glow	go	github.com/charmbracelet/glow/v2@latest
+gum	gum	go	github.com/charmbracelet/gum@latest
+uv	uv	pip	uv
+dust	du-dust	self	-
+tldr	tealdeer	self	-
+procs	procs	self	-
+shfmt	shfmt	self	-
