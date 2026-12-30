@@ -71,6 +71,17 @@ done <"$table"
 ((rows)) || bad "$table has no rows"
 ok "$table: $rows rows read"
 
+# A minimal EL has tar but not xz, and tar needs it for a .tar.xz: watchexec was skipped on
+# the first real install for exactly that.
+eval "$(fn el_pkgs)"
+el_list=(zsh)
+el_pkgs el_list
+for pair in .zip:unzip .tar.xz:xz .tar.gz:tar; do
+  cut -f7 "$assets" | grep -q "${pair%%:*}\$" || continue
+  [[ " ${el_list[*]} " == *" ${pair#*:} "* ]] && ok "${pair%%:*} downloads can be unpacked" ||
+    bad "Core pins a ${pair%%:*} download, but el_pkgs does not install ${pair#*:}"
+done
+
 # ── 3. the Neovim pin ─────────────────────────────────────────────────────────
 val() { sed -n "s/^$1=\"\([^\"]*\)\".*/\1/p" bootstrap.sh | head -1; }
 for v in EL_NVIM_SHA256_X86_64 EL_NVIM_SHA256_AARCH64; do

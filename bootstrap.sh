@@ -297,7 +297,7 @@ dnf_install_available() {
 #   in:  what the fallbacks need and Fedora either has already or gets another way.
 el_pkgs() {
   local -n _list="$1"
-  local -a out=(golang unzip gnupg2 tar)
+  local -a out=(golang unzip gnupg2 tar xz)
   local p
   for p in "${_list[@]}"; do
     case "$p" in
