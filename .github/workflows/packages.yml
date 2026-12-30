@@ -43,10 +43,10 @@ on:
     # the plain-runner suite exits at its `dnf` guard, so a change to the dnf half is only
     # ever exercised here. Without it the F43 `--` probe fix could not reach the F43 leg it
     # fixed, which is how a probe that erred on one dnf5 stayed red there unnoticed.
-    paths: ['install/packages.txt', 'install/desktop-packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
+    paths: ['install/packages.txt', 'install/desktop-packages.txt', 'install/el-tools.tsv', 'test/check-packages.sh', '.github/workflows/packages.yml']
   push:
     branches: [main]
-    paths: ['install/packages.txt', 'install/desktop-packages.txt', 'test/check-packages.sh', '.github/workflows/packages.yml']
+    paths: ['install/packages.txt', 'install/desktop-packages.txt', 'install/el-tools.tsv', 'test/check-packages.sh', '.github/workflows/packages.yml']
   # No schedule: this repo is community-maintained (see README). An upstream package
   # change now surfaces on the next PR, usually the Core sync PR, or on a hand run
   # from the Actions tab.
@@ -61,7 +61,7 @@ concurrency:
 
 jobs:
   resolve:
-    name: dnf repoquery (${{ matrix.release }})
+    name: dnf repoquery (${{ matrix.image || matrix.release }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -86,12 +86,25 @@ jobs:
           # Flip blocking:true at GA, when a miss here is a real break for someone.
           - release: "45"
             blocking: false
+          # Enterprise Linux: a second archive with its own gaps. A name must resolve there
+          # or be covered by install/el-tools.tsv. One release of each rebuild is enough:
+          # they and RHEL carry the same AppStream, and EPEL is shared.
+          - release: "9"
+            image: rockylinux/rockylinux:9
+            blocking: true
+          - release: "10"
+            image: almalinux:10
+            blocking: true
     container:
-      image: fedora:${{ matrix.release }}
+      image: ${{ matrix.image || format('fedora:{0}', matrix.release) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Enable EPEL + CRB
+        if: ${{ matrix.image }}
+        run: dnf -y install epel-release dnf-plugins-core >/dev/null && dnf config-manager --set-enabled crb
 
       - name: Refresh metadata
         run: dnf -y makecache >/dev/null
@@ -110,7 +123,7 @@ jobs:
       # The names `./bootstrap.sh --desktop` installs. `!cancelled()`, so a red main list
       # does not hide this one.
       - name: Resolve every desktop package name
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !matrix.image }}
         env:
           BLOCKING: ${{ matrix.blocking }}
           RELEASE: ${{ matrix.release }}

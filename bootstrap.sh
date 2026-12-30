@@ -56,10 +56,11 @@ BOOTSTRAP_OS=fedora # → blib_link_os_layer: os/fedora.{zsh,conf,gitconfig,capa
 bootstrap_usage() {
   cat <<'EOF'
 bootstrap.sh — provision a Fedora box (Workstation, Server, or WSL) and wire up dotfiles.
+Also runs on Enterprise Linux 9 and 10: RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream.
 Idempotent: safe to re-run.
 
   ./bootstrap.sh --no-flatpak     skip Flathub/GUI apps (WSL, headless/server boxes)
-  ./bootstrap.sh --force-os       run on a Fedora-LIKE distro (RHEL/Alma/Rocky/Nobara)
+  ./bootstrap.sh --force-os       run on another Fedora-LIKE distro (Nobara, Amazon Linux, EL 8)
 
 Env:
   BLIB_SU   privilege escalator; auto-resolved (empty as root, else sudo, else doas).
@@ -102,6 +103,13 @@ note_fail() { blib_note_fail "$@"; }
 # either only when Core's floor actually moves.
 TREESITTER_FLOOR="0.26.1"
 NEOVIM_FLOOR="0.12.0"
+
+# The Neovim an Enterprise Linux box gets (EPEL ships 0.8 on 9 and 0.10 on 10, and there is no
+# newer release to move to). Upstream's tarball needs glibc 2.34, which is exactly EL 9's.
+# Bump all three together: sha256sum the two nvim-linux-<arch>.tar.gz release assets.
+EL_NVIM_VERSION="0.12.5"
+EL_NVIM_SHA256_X86_64="bce0f56eda1f1b1db6eee8f4133d7a38813ea07933837dd1777411ca384c6875"
+EL_NVIM_SHA256_AARCH64="1aa5ca085249580ae0f91eb14f27ec0919773ff2d99a163d03f3d6c21ac29725"
 
 # _dotfiles_ver_lt <a> <b> — true when version a sorts BELOW version b.
 # Field-wise integer compare, ported from dotfiles-Alpine's bootstrap.sh so the fleet has
@@ -191,14 +199,53 @@ _osr_field() { # <KEY> — the unquoted value of KEY in /etc/os-release ("" when
 }
 OS_ID="$(_osr_field ID)"
 OS_ID_LIKE="$(_osr_field ID_LIKE)"
+
+# ── Enterprise Linux? (RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream) ───
+# Matched on ID, never on ID_LIKE: Oracle Linux says only ID_LIKE="fedora", and Amazon Linux
+# says the same while being incompatible with EPEL, so ID_LIKE cannot tell them apart.
+# EL_VER is the major version. What the tier changes: EPEL + CRB instead of RPM Fusion,
+# dnf 4's flags, and install/el-tools.tsv for what those repos lack.
+IS_EL=0
+EL_VER=0
+case "$OS_ID" in
+rhel | rocky | almalinux | ol | centos)
+  IS_EL=1
+  EL_VER="$(_osr_field VERSION_ID)"
+  EL_VER="${EL_VER%%.*}"
+  [[ "$EL_VER" =~ ^[0-9]+$ ]] || EL_VER=0
+  ;;
+esac
+
+el_guard() {
+  if ((EL_VER < 9)) && ! ((FORCE_OS)); then
+    echo "Enterprise Linux 9 and 10 are supported; this box reports ID=$OS_ID, major version $EL_VER." >&2
+    echo "Older releases have a glibc that current Neovim will not start on. --force-os proceeds anyway." >&2
+    exit 1
+  fi
+  if ((BLIB_LINKS_ONLY)); then return 0; fi
+  if ((IS_ATOMIC)); then
+    echo "Image-mode (bootc) Enterprise Linux is not supported: its packages belong in the image." >&2
+    echo "./bootstrap.sh --links-only still links the config here." >&2
+    exit 1
+  fi
+  if ((${BLIB_DESKTOP:-0})); then
+    echo "--desktop is Fedora-only: Enterprise Linux 10 has no Xorg server for i3 to run on. Re-run without it." >&2
+    exit 1
+  fi
+}
+
 os_guard() {
+  if ((IS_EL)); then
+    el_guard
+    return 0
+  fi
   if [[ "$OS_ID" != fedora ]]; then
     if [[ " $OS_ID_LIKE " == *" fedora "* ]]; then
       if ((FORCE_OS)); then
         blib_warn "ID=$OS_ID is only fedora-LIKE — continuing under --force-os; package names may differ"
       else
         echo "This bootstrap targets Fedora (ID=fedora); this box reports ID=$OS_ID (ID_LIKE=$OS_ID_LIKE)." >&2
-        echo "Package names and RPM Fusion releases differ there. Re-run with --force-os to proceed anyway." >&2
+        echo "Package names differ there. Re-run with --force-os to proceed anyway." >&2
         exit 1
       fi
     else
@@ -230,6 +277,69 @@ ATOMIC_STAGED=0 # packages layered this run — the closing hint says "reboot" o
 # or empty when root). Never invokes an empty-string command.
 priv() {
   if [[ -n "$BLIB_SU" ]]; then "$BLIB_SU" "$@"; else "$@"; fi
+}
+
+# dnf_install_available <pkg…> — install what the enabled repos carry, skip what they do not.
+# dnf5 (Fedora) spells that --skip-unavailable. dnf 4 (Enterprise Linux, Amazon Linux) rejects
+# the flag and exits 2; there it is strict=0. Ask this box's dnf rather than infer from the ID.
+dnf_install_available() {
+  if dnf install --help 2>/dev/null | grep -q -- --skip-unavailable; then
+    priv dnf -y install --skip-unavailable "$@"
+  else
+    priv dnf -y install --setopt=strict=0 "$@"
+  fi
+}
+
+# el_pkgs <array-name> — rewrite the package list for Enterprise Linux, in place.
+#   out: neovim and tree-sitter-cli (EPEL's are below both floors, so they come from
+#        _el_neovim and cargo); curl where a curl already works (a minimal EL 9 has
+#        curl-minimal, which conflicts with it).
+#   in:  what the fallbacks need and Fedora either has already or gets another way.
+el_pkgs() {
+  local -n _list="$1"
+  local -a out=(golang unzip gnupg2 tar)
+  local p
+  for p in "${_list[@]}"; do
+    case "$p" in
+    neovim | tree-sitter-cli) continue ;;
+    curl) if command -v curl >/dev/null 2>&1; then continue; fi ;;
+    esac
+    out+=("$p")
+  done
+  _list=("${out[@]}")
+}
+
+# el_repos — EPEL plus CRB, the build repo EPEL's packages depend on. Each vendor names them
+# differently. Best-effort: without them the box still gets the AppStream half.
+el_repos() {
+  local crb
+  blib_say "EPEL + CRB (Enterprise Linux $EL_VER)"
+  priv dnf -y install dnf-plugins-core >/dev/null || true
+  case "$OS_ID" in
+  ol)
+    priv dnf -y install "oracle-epel-release-el$EL_VER" >/dev/null ||
+      note_fail "EPEL not added — retry later: ${BLIB_SU:+$BLIB_SU }dnf install oracle-epel-release-el$EL_VER"
+    crb="ol${EL_VER}_codeready_builder"
+    ;;
+  rhel)
+    priv dnf -y install "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$EL_VER.noarch.rpm" >/dev/null ||
+      note_fail "EPEL not added — see docs.fedoraproject.org/en-US/epel/getting-started"
+    crb="codeready-builder-for-rhel-$EL_VER-$(uname -m)-rpms"
+    ;;
+  *)
+    priv dnf -y install epel-release >/dev/null ||
+      note_fail "EPEL not added — retry later: ${BLIB_SU:+$BLIB_SU }dnf install epel-release"
+    crb=crb
+    ((EL_VER >= 9)) || crb=powertools
+    ;;
+  esac
+  # On a registered RHEL box subscription-manager owns the repo file and rewrites it, so ask it first.
+  if [[ "$OS_ID" == rhel ]] && command -v subscription-manager >/dev/null 2>&1 &&
+    priv subscription-manager repos --enable "$crb" >/dev/null 2>&1; then
+    return 0
+  fi
+  priv dnf config-manager --set-enabled "$crb" >/dev/null ||
+    note_fail "CRB ($crb) not enabled — some EPEL packages will not install"
 }
 
 # ── preflight: the commands this script assumes ───────────────────────────────
@@ -271,7 +381,9 @@ bootstrap_guard() {
 # shellcheck disable=SC2329
 bootstrap_check() {
   [[ "${BLIB_DRY:-0}" != 0 ]] || return 0 # unset on a real run under set -u; the lib reads it the same way
-  if ((IS_ATOMIC)); then
+  if ((IS_EL)); then
+    blib_say "would refresh dnf metadata and enable EPEL + CRB (Enterprise Linux $EL_VER)"
+  elif ((IS_ATOMIC)); then
     blib_say "atomic edition: would layer RPM Fusion (free + nonfree) with rpm-ostree"
   else
     blib_say "would refresh dnf metadata and install RPM Fusion (free + nonfree)"
@@ -279,6 +391,7 @@ bootstrap_check() {
   if [[ -f "$DOTFILES/install/packages.txt" ]]; then
     _dry_pkgs=()
     mapfile -t _dry_pkgs < <(blib_read_pkgs "$DOTFILES/install/packages.txt")
+    if ((IS_EL)); then el_pkgs _dry_pkgs; fi
     if ((IS_ATOMIC)); then
       blib_say "would rpm-ostree install --idempotent ${#_dry_pkgs[@]} packages into the NEXT deployment (live after a reboot): ${_dry_pkgs[*]}"
     else
@@ -291,13 +404,27 @@ bootstrap_check() {
     command -v "$_t" >/dev/null 2>&1 || blib_say "would install: $_t"
   done
   unset _t
+  if ((IS_EL)); then
+    while IFS=$'\t' read -r _t _ _how _; do
+      case "$_t" in '' | '#'*) continue ;; esac
+      # A self row, or a tool the loop above already printed, would only repeat itself.
+      case "$_how:$_t" in self:* | *:lazygit | *:yazi | *:viddy | *:ast-grep | *:jj | *:ouch | *:jnv | *:watchexec) continue ;; esac
+      command -v "$_t" >/dev/null 2>&1 || blib_say "would install where EPEL lacks it: $_t ($_how)"
+    done <"$DOTFILES/install/el-tools.tsv"
+    unset _t _how
+  fi
   # The two floored tools are not in the loop above: presence is not the question for
   # them, VERSION is. dnf resolves both on every lane and F43 clears neither, so a
   # `command -v` line here would print nothing on exactly the box that has the problem.
   _dotfiles_ts_meets_floor "$TREESITTER_FLOOR" ||
     blib_say "would install: tree-sitter-cli >=$TREESITTER_FLOOR (cargo — the packaged CLI is below the floor, or absent)"
-  _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR" ||
+  if _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
+    :
+  elif ((IS_EL)); then
+    blib_say "would install: neovim $EL_NVIM_VERSION (upstream's build, sha256-checked → ~/.local/opt/nvim)"
+  else
     blib_say "would warn: neovim is below the >=$NEOVIM_FLOOR floor nvim-treesitter needs (no automatic fix — see the warning at the end of a real run)"
+  fi
 }
 
 # ── the desktop (--desktop) ───────────────────────────────────────────────────
@@ -325,8 +452,8 @@ bootstrap_desktop() {
     fi
     return 0
   fi
-  priv dnf -y install --skip-unavailable "${pkgs[@]}" || note_fail "desktop: dnf install did not complete"
-  # --skip-unavailable drops a missing name without a word, so ask rpm afterwards.
+  dnf_install_available "${pkgs[@]}" || note_fail "desktop: dnf install did not complete"
+  # dnf_install_available drops a missing name without a word, so ask rpm afterwards.
   for p in "${pkgs[@]}"; do
     rpm -q --whatprovides "$p" >/dev/null 2>&1 || note_fail "desktop package '$p' — did not install"
   done
@@ -401,6 +528,87 @@ bootstrap_provision() {
     return "$rc"
   }
 
+  # _dl_why <curl-rc> — the parenthetical for a failed download. curl's 23 is "failure
+  # writing output": the network was fine and the DISK under $TMPDIR was not — a full
+  # tmpfs or its per-user quota (#208). Blaming that on the network sent readers astray.
+  _dl_why() {
+    if (($1 == 23)); then
+      printf 'could not write to %s — disk full or quota?' "${TMPDIR:-/tmp}"
+    else
+      printf 'offline?'
+    fi
+  }
+
+  # _el_tools — Enterprise Linux: everything install/el-tools.tsv lists and dnf did not
+  # supply. Runs straight after the dnf transaction, so the shared blocks further down find
+  # these on PATH and skip.
+  _el_tools() {
+    local bin how src
+    local -a assets=()
+    while IFS=$'\t' read -r bin _ how src <&4; do
+      case "$bin" in '' | '#'*) continue ;; esac
+      if command -v "$bin" >/dev/null 2>&1; then continue; fi
+      case "$how" in
+      asset) assets+=("$src") ;;
+      cargo)
+        ux_spin "$bin (cargo — not in EPEL $EL_VER)" cargo_install --locked "$src" ||
+          note_fail "$bin: cargo build failed (log above) — retry later: cargo install --locked $src"
+        ;;
+      go)
+        GOBIN="$HOME/.local/bin" ux_spin "$bin (go install — not in EPEL $EL_VER)" go install "$src" ||
+          note_fail "$bin: go install failed — retry later: GOBIN=$HOME/.local/bin go install $src"
+        ;;
+      pip)
+        ux_spin "$bin (pip --user — not in EPEL $EL_VER)" python3 -m pip install --user --quiet "$src" ||
+          note_fail "$bin: pip install failed — retry later: python3 -m pip install --user $src"
+        ;;
+      esac
+    done 4<"$DOTFILES/install/el-tools.tsv"
+    if ((${#assets[@]})); then blib_install_tool_assets "${assets[@]}"; fi
+    blib_user_bindirs_on_path
+  }
+
+  # _el_neovim — upstream's release tarball, SHA-256-checked, when the nvim here is below the
+  # floor. The whole tree goes to ~/.local/opt/nvim: bin/nvim without its share/ starts and
+  # then fails on every built-in.
+  _el_neovim() {
+    if _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then return 0; fi
+    local arch want tmp got rc=0 url dest="$HOME/.local/opt/nvim"
+    case "$(uname -m)" in
+    x86_64) arch=x86_64 want="$EL_NVIM_SHA256_X86_64" ;;
+    aarch64) arch=arm64 want="$EL_NVIM_SHA256_AARCH64" ;;
+    *)
+      note_fail "neovim: no upstream build for $(uname -m), and EPEL's is below $NEOVIM_FLOOR"
+      return 0
+      ;;
+    esac
+    url="https://github.com/neovim/neovim/releases/download/v$EL_NVIM_VERSION/nvim-linux-$arch.tar.gz"
+    blib_say "neovim $EL_NVIM_VERSION (upstream build, sha256-checked → ~/.local/opt/nvim)"
+    tmp="$(mktemp -d)" || {
+      note_fail "neovim: could not create a temp dir — skipped"
+      return 0
+    }
+    curl -fsSL --retry 3 --max-time 300 "$url" -o "$tmp/nvim.tgz" || rc=$?
+    got="$(sha256sum "$tmp/nvim.tgz" 2>/dev/null | cut -d' ' -f1)" || true
+    if ((rc != 0)); then
+      note_fail "neovim: download failed ($(_dl_why "$rc")) — $url"
+    elif [[ "$got" != "$want" ]]; then
+      note_fail "neovim: SHA-256 mismatch (expected $want, got ${got:-nothing}) — refused to install"
+    elif mkdir "$tmp/x" && tar -xzf "$tmp/nvim.tgz" -C "$tmp/x" --strip-components=1 && [[ -x "$tmp/x/bin/nvim" ]]; then
+      mkdir -p "${dest%/*}"
+      rm -rf -- "$dest"
+      if mv "$tmp/x" "$dest" && ln -sfn "$dest/bin/nvim" "$HOME/.local/bin/nvim"; then
+        blib_ok "nvim → ~/.local/opt/nvim (linked into ~/.local/bin)"
+      else
+        note_fail "neovim: could not install into $dest"
+      fi
+    else
+      note_fail "neovim: could not unpack the release tarball"
+    fi
+    rm -rf -- "$tmp"
+    return 0
+  }
+
   trap 'blib_sudo_keepalive_stop; _boot_tmp_cleanup' EXIT
   blib_sudo_keepalive_start || {
     echo "sudo authentication failed — cannot provision packages." >&2
@@ -424,7 +632,13 @@ bootstrap_provision() {
   else
     blib_say "dnf metadata refresh (makecache)"
     priv dnf -y makecache >/dev/null
-
+  fi
+  # RPM Fusion is Fedora's here. Nothing in install/packages.txt comes from it, so an
+  # Enterprise Linux box is not given a third-party repo it does not need; and where
+  # %fedora does not expand (Amazon Linux) there is no release to ask for.
+  if ((IS_EL)); then
+    el_repos
+  elif ! ((IS_ATOMIC)) && [[ "$rel" =~ ^[0-9]+$ ]]; then
     blib_say "RPM Fusion (free + nonfree)"
     priv dnf -y install \
       "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${rel}.noarch.rpm" \
@@ -442,8 +656,9 @@ bootstrap_provision() {
     exit 1
   fi
   mapfile -t pkgs < <(blib_read_pkgs "$DOTFILES/install/packages.txt")
+  if ((IS_EL)); then el_pkgs pkgs; fi
   # dnf5 fails the WHOLE transaction if any single requested pkg is unavailable
-  # (and is fussy about already-installed ones) — --skip-unavailable makes the
+  # (and is fussy about already-installed ones) — dnf_install_available makes the
   # bulk install resilient: missing names are skipped instead of aborting.
   # Guard the empty case: an all-comment/blank packages.txt yields a zero-length
   # array, and `dnf install` with no args errors out — aborting the whole bootstrap
@@ -475,10 +690,14 @@ bootstrap_provision() {
       fi
     fi
   elif ((${#pkgs[@]})); then
-    priv dnf -y install --skip-unavailable "${pkgs[@]}"
+    dnf_install_available "${pkgs[@]}"
     blib_ok "dnf packages installed (${#pkgs[@]} requested)"
   else
     blib_warn "install/packages.txt lists no packages — skipping dnf install"
+  fi
+  if ((IS_EL)); then
+    _el_tools
+    _el_neovim
   fi
 
   # ── upstream installers: tools not reliably packaged on Fedora ──────────────
@@ -494,17 +713,6 @@ bootstrap_provision() {
   #     needs root at all. starship defaults to /usr/local/bin and escalates on its own;
   #     -b puts it alongside everything else and drops that escalation entirely.
   #
-  # _dl_why <curl-rc> — the parenthetical for a failed download. curl's 23 is "failure
-  # writing output": the network was fine and the DISK under $TMPDIR was not — a full
-  # tmpfs or its per-user quota (#208). Blaming that on the network sent readers astray.
-  _dl_why() {
-    if (($1 == 23)); then
-      printf 'could not write to %s — disk full or quota?' "${TMPDIR:-/tmp}"
-    else
-      printf 'offline?'
-    fi
-  }
-
   # run_installer <label> <url> [args...] — fetch to a temp file, sanity-check it, run it.
   run_installer() {
     local label="$1" url="$2"
@@ -678,8 +886,9 @@ bootstrap_provision() {
   # just installed — the exact probe that shipped a broken bootstrap to openSUSE
   # (dotgibson/dotfiles-core#748). Same for ~/.cargo/bin after the crate builds above.
   blib_user_bindirs_on_path
-  # lazygit isn't in Fedora's base repos — pull it from the well-known COPR.
-  if ! command -v lazygit >/dev/null; then
+  # lazygit isn't in Fedora's base repos — pull it from the well-known COPR. (Enterprise
+  # Linux never gets here for it: _el_tools builds it, and a miss there is already recorded.)
+  if ! ((IS_EL)) && ! command -v lazygit >/dev/null; then
     blib_say "lazygit (COPR atim/lazygit)"
     # stderr stays VISIBLE on every privileged call from here down (only stdout is
     # silenced). Hiding it is what made a mid-run sudo prompt invisible; it also hid the
@@ -837,7 +1046,8 @@ bootstrap_provision() {
     # what `nvim` means on the box, and F43 — the only affected lane — goes EOL about four
     # weeks after F45's GA. Name the two real fixes and let the operator choose. blib_warn
     # and NOT note_fail: this must not fail the run, even under --strict.
-    if ! _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
+    # Not on Enterprise Linux: _el_neovim installs one there, and records it if it could not.
+    if ! ((IS_EL)) && ! _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
       blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor (F43 ships 0.11.6; F44/F45/rawhide ship 0.12.5) — nvim-treesitter will not load. Fix: move this box to F44+, or install a newer nvim (mise use -g neovim@0.12)"
     fi
   fi

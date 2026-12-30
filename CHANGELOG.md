@@ -157,6 +157,14 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Added
 
+- **Enterprise Linux 9 and 10 are supported: RHEL, Rocky, AlmaLinux, Oracle Linux and CentOS
+  Stream.** `--force-os` used to offer them, but the run stopped at its first package install
+  with nothing linked, because dnf 4 rejects `--skip-unavailable`. They now need no flag. The
+  bootstrap enables EPEL and CRB instead of RPM Fusion, gets what those lack from the sources
+  in `install/el-tools.tsv`, and installs Neovim 0.12.5 from upstream's checksum-verified
+  release (EPEL ships 0.8 and 0.10; Core needs 0.12). `--desktop` and image-mode (bootc)
+  hosts are refused with a reason. EL 8 and Amazon Linux still need `--force-os`.
+
 - **The desktop shows the Fedora release's own wallpaper** (`install/desktop-packages.txt`), so a box
   is recognisable at a glance over RDP.
 - **`./bootstrap.sh --desktop` installs the i3 desktop, reached over RDP**
