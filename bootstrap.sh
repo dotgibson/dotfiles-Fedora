@@ -299,6 +299,8 @@ el_pkgs() {
   local -n _list="$1"
   local -a out=(golang unzip gnupg2 tar xz)
   local p
+  # chsh is its own package on EL 9, and part of util-linux from EL 10.
+  if [[ "$EL_VER" == 9 ]]; then out+=(util-linux-user); fi
   for p in "${_list[@]}"; do
     case "$p" in
     neovim | tree-sitter-cli) continue ;;

@@ -75,7 +75,11 @@ ok "$table: $rows rows read"
 # the first real install for exactly that.
 eval "$(fn el_pkgs)"
 el_list=(zsh)
+# shellcheck disable=SC2034 # read by el_pkgs
+EL_VER=9
 el_pkgs el_list
+[[ " ${el_list[*]} " == *" util-linux-user "* ]] && ok "EL 9 gets chsh" ||
+  bad "EL 9 has no chsh without util-linux-user, so the login shell is never switched"
 for pair in .zip:unzip .tar.xz:xz .tar.gz:tar; do
   cut -f7 "$assets" | grep -q "${pair%%:*}\$" || continue
   [[ " ${el_list[*]} " == *" ${pair#*:} "* ]] && ok "${pair%%:*} downloads can be unpacked" ||
