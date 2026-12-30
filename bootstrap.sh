@@ -60,6 +60,7 @@ Also runs on Enterprise Linux 9 and 10: RHEL, Rocky, AlmaLinux, Oracle Linux, Ce
 Idempotent: safe to re-run.
 
   ./bootstrap.sh --no-flatpak     skip Flathub/GUI apps (WSL, headless/server boxes)
+  ./bootstrap.sh --home-only      everything in your home folder, no admin rights (Bazzite)
   ./bootstrap.sh --force-os       run on another Fedora-LIKE distro (Nobara, Amazon Linux, EL 8)
 
 Env:
@@ -241,11 +242,14 @@ os_guard() {
   fi
   if [[ "$OS_ID" != fedora ]]; then
     if [[ " $OS_ID_LIKE " == *" fedora "* ]]; then
-      if ((FORCE_OS)); then
+      if ((${BLIB_HOME_ONLY:-0})); then
+        : # a home-folder install takes nothing from this distro's package lists (Bazzite)
+      elif ((FORCE_OS)); then
         blib_warn "ID=$OS_ID is only fedora-LIKE — continuing under --force-os; package names may differ"
       else
         echo "This bootstrap targets Fedora (ID=fedora); this box reports ID=$OS_ID (ID_LIKE=$OS_ID_LIKE)." >&2
-        echo "Package names differ there. Re-run with --force-os to proceed anyway." >&2
+        echo "Package names differ there. Re-run with --force-os to proceed anyway," >&2
+        echo "or with --home-only to install into your home folder (the way on Bazzite)." >&2
         exit 1
       fi
     else
