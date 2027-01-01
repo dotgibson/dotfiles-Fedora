@@ -3,7 +3,7 @@ name: amazon
 
 on:
   push:
-    branches: [main]
+    branches: [main, probe/amazon-linux]
     paths-ignore: ['**.md']
   pull_request:
   workflow_dispatch:
