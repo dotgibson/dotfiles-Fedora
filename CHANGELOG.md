@@ -11,14 +11,6 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ## [Unreleased]
 
-### Added
-
-- **Amazon Linux 2023 is supported with no flag.** dnf installs what Amazon's repositories
-  have, and Core's pinned, checksum-verified downloads supply the rest in `~/.local/bin`. It
-  used to need `--force-os`, which then asked RPM Fusion for Fedora 34 and built most tools
-  from source. `up` there follows the latest Amazon release: a plain `dnf upgrade` stays on the
-  snapshot the machine was installed from and never finds an update.
-
 ### Fixed
 
 - **`dotsync` finds this checkout wherever it was cloned**, instead of assuming
@@ -164,6 +156,12 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
   was already correct.
 
 ### Added
+
+- **Amazon Linux 2023 is supported with no flag.** dnf installs what Amazon's repositories
+  have, and Core's pinned, checksum-verified downloads supply the rest in `~/.local/bin`. It
+  used to need `--force-os`, which then asked RPM Fusion for Fedora 34 and built most tools
+  from source. `up` there follows the latest Amazon release: a plain `dnf upgrade` stays on the
+  snapshot the machine was installed from and never finds an update.
 
 - **Bazzite: `./bootstrap.sh --home-only`** installs everything inside your home folder, with
   no admin rights. The Fedora check accepts Fedora-like systems for that kind of install.
