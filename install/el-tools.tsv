@@ -25,7 +25,7 @@ eza	eza	cargo	eza
 zoxide	zoxide	cargo	zoxide
 delta	git-delta	cargo	git-delta
 git-absorb	git-absorb	cargo	git-absorb
-lazygit	-	go	github.com/jesseduffield/lazygit@latest
+lazygit	lazygit	go	github.com/jesseduffield/lazygit@latest
 direnv	direnv	go	github.com/direnv/direnv/v2@latest
 glow	glow	go	github.com/charmbracelet/glow/v2@latest
 gum	gum	go	github.com/charmbracelet/gum@latest

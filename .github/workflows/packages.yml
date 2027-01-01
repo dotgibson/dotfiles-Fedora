@@ -41,8 +41,7 @@ on:
     #
     # test/check-packages.sh IS in it, though, because it is the probe this workflow runs:
     # the plain-runner suite exits at its `dnf` guard, so a change to the dnf half is only
-    # ever exercised here. Without it the F43 `--` probe fix could not reach the F43 leg it
-    # fixed, which is how a probe that erred on one dnf5 stayed red there unnoticed.
+    # ever exercised here.
     paths: ['install/packages.txt', 'install/desktop-packages.txt', 'install/el-tools.tsv', 'test/check-packages.sh', '.github/workflows/packages.yml']
   push:
     branches: [main]
@@ -70,9 +69,9 @@ jobs:
         include:
           # Stable, still-supported releases: a name that will not resolve here is a real
           # break for anyone bootstrapping today, so these BLOCK.
-          - release: "43"
-            blocking: true
           - release: "44"
+            blocking: true
+          - release: "45"
             blocking: true
           # rawhide is the early-warning lane: orphaned packages disappear here first
           # (exactly how sd, gron, tealdeer and procs went). Advisory — a drop upstream
@@ -80,12 +79,9 @@ jobs:
           # to add a cargo/go fallback in bootstrap.sh BEFORE the next Fedora ships.
           - release: "rawhide"
             blocking: false
-          # F45 branched from rawhide 2026-08-11; GA 2026-10-20, at which point it
-          # becomes supported and F43 goes EOL. Advisory until then — tealdeer and
-          # procs genuinely do not resolve here and that is expected, not a break.
-          # Flip blocking:true at GA, when a miss here is a real break for someone.
-          - release: "45"
-            blocking: false
+          # When F46 branches, add it here as advisory; at its GA make it blocking and drop
+          # F44 once that release ends. A name with a `# fallback:` marker may be missing
+          # on any of these lanes, because bootstrap.sh builds it.
           # Enterprise Linux: a second archive with its own gaps. A name must resolve there
           # or be covered by install/el-tools.tsv. One release of each rebuild is enough:
           # they and RHEL carry the same AppStream, and EPEL is shared.
