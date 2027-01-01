@@ -1,0 +1,47 @@
+# A real install on Amazon Linux 2023, in Amazon's own public container, on both CPUs.
+name: amazon
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amazon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: install (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x86_64, runner: ubuntu-latest}
+          - {arch: aarch64, runner: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm -e CI=true -v "$PWD:/repo:ro" public.ecr.aws/amazonlinux/amazonlinux:2023 bash /repo/test/amazon/system.sh
+
+  # Why os/fedora.amazon.capabilities exists: from an older release, its count and its upgrade
+  # must see the newest one. A plain `dnf upgrade` there finds nothing.
+  upgrade:
+    name: upgrade from an older release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: public.ecr.aws/amazonlinux/amazonlinux:2023.9.20251117.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm -e CI=true -v "$PWD:/repo:ro" "$IMAGE" bash /repo/test/amazon/upgrade.sh

@@ -324,6 +324,28 @@ else
   note_fail "os/fedora.zsh never calls _core_cap — the dnfi choice is not reading the linked declaration, so it can disagree with what bootstrap.sh decided"
 fi
 
+# ── 6b. Amazon Linux: the dnf declaration, following the latest release ──────
+# One difference, and it has to be there: Amazon locks a box to the snapshot it was installed
+# from, so an upgrade verb without --releasever=latest reports "nothing to do" for ever. Take
+# the flag out and the file must be the dnf one exactly, so an edit to one cannot miss the other.
+AMAZON=os/fedora.amazon.capabilities
+say "$AMAZON — $DNF plus --releasever=latest"
+if [[ ! -r "$AMAZON" ]]; then
+  note_fail "$AMAZON is missing — bootstrap.sh links it on Amazon Linux"
+else
+  AMAZON_DUMP="$(cap_dump "$AMAZON")"
+  if [[ "$(sort <<<"${AMAZON_DUMP// --releasever=latest/}")" == "$(sort <<<"$DNF_DUMP")" ]]; then
+    printf '  %s\n' "identical apart from the flag"
+  else
+    note_fail "$AMAZON differs from $DNF by more than --releasever=latest: $(diff <(sort <<<"${AMAZON_DUMP// --releasever=latest/}") <(sort <<<"$DNF_DUMP") | grep '^[<>]' | tr '\n' ' ')"
+  fi
+  for k in PKG_REFRESH PKG_UPGRADE PKG_UPGRADE_PARTIAL PKG_COUNT_PENDING; do
+    v="$(cap_get "$AMAZON_DUMP" "$k")" || v=""
+    [[ "$v" == *" --releasever=latest"* ]] || note_fail "$AMAZON: $k is '$v' — without --releasever=latest it never sees an update"
+  done
+fi
+grep -q "$AMAZON" bootstrap.sh || note_fail "bootstrap.sh no longer links $AMAZON — Amazon Linux gets upgrade verbs that find nothing"
+
 # ── 7. the WSL predicate is Core's, not this layer's ─────────────────────────
 # os/fedora.zsh gates its WSL-only aliases (open/xdg-open/cdwin) on a WSL question that
 # Core answers: _core_is_wsl in core/zsh/00-tools.zsh (dotfiles-core#449). The reusable

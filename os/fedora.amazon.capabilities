@@ -1,0 +1,28 @@
+# os/fedora.amazon.capabilities — Amazon Linux 2023's declaration. Selected by bootstrap.sh's
+# bootstrap_wire_pre_loader; os/fedora.capabilities stays the one for everything else on dnf.
+# Read by Core's 02-capabilities.zsh; validated by core/scripts/check-capabilities.sh.
+#
+# A `#` INSIDE A VALUE IS NOT A COMMENT — the reader keeps it. Notes go above.
+#
+# ONE DIFFERENCE from os/fedora.capabilities, gated by test/check-flavors.sh: every verb that
+# looks for updates says --releasever=latest. Amazon locks a box to the repository snapshot it
+# was installed from, so a plain `dnf upgrade` finds nothing, for ever, and says all is well.
+# `latest` moves the box to the newest snapshot. Installs keep the lock: a new package then
+# matches the ones already here. To stay on a chosen snapshot, do not run `up`.
+# See docs.aws.amazon.com/linux/al2023/ug/deterministic-upgrades.html
+
+PKG_REFRESH=sudo dnf --releasever=latest check-update
+PKG_UPGRADE=sudo dnf upgrade --refresh --releasever=latest
+PKG_INSTALL=sudo dnf install -y
+PKG_REMOVE=sudo dnf remove -y
+PKG_SEARCH=dnf search
+PKG_OWNS=dnf provides
+PKG_COUNT_PENDING=dnf --releasever=latest -q --refresh check-update
+PKG_UNLISTED_TOOLS=dnf
+SCHEDULER=systemd
+SCHEDULER_UNIT_DIR=~/.config/systemd/user
+PKG_ASSUME_YES=-y
+PKG_UPGRADE_PARTIAL=sudo dnf upgrade --refresh --releasever=latest
+PKG_PENDING_MATCH=^[a-zA-Z0-9][^ ]*[[:space:]]
+MAINT_UNATTENDED_UPGRADE=1
+TOOLS_OPTIN=none

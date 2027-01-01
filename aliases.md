@@ -17,7 +17,8 @@ reference (modern CLI, git, safety nets) that applies on every machine.
 
 `dnfi` reads the capability declaration `bootstrap.sh` linked (`PROVISIONER=atomic` on the
 atomic edition) rather than probing the host itself. The other dnf aliases are the dnf
-edition's; on an atomic box `up` (Core) upgrades through the same declaration.
+edition's; on an atomic box `up` (Core) upgrades through the same declaration. On Amazon Linux
+`dnfu` adds `--releasever=latest`, without which an upgrade there finds nothing.
 
 ## Flatpak
 
