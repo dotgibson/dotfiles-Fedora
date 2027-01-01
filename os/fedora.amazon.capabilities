@@ -4,12 +4,15 @@
 #
 # A `#` INSIDE A VALUE IS NOT A COMMENT — the reader keeps it. Notes go above.
 #
-# ONE DIFFERENCE from os/fedora.capabilities, gated by test/check-flavors.sh: every verb that
+# TWO DIFFERENCES from os/fedora.capabilities, gated by test/check-flavors.sh. Every verb that
 # looks for updates says --releasever=latest. Amazon locks a box to the repository snapshot it
 # was installed from, so a plain `dnf upgrade` finds nothing, for ever, and says all is well.
 # `latest` moves the box to the newest snapshot. Installs keep the lock: a new package then
 # matches the ones already here. To stay on a chosen snapshot, do not run `up`.
 # See docs.aws.amazon.com/linux/al2023/ug/deterministic-upgrades.html
+#
+# And TOOLS_OPTIN names the four tools nothing installs here, which bootstrap.sh's closing report
+# explains, so core-doctor does not call them failed installs.
 
 PKG_REFRESH=sudo dnf --releasever=latest check-update
 PKG_UPGRADE=sudo dnf upgrade --refresh --releasever=latest
@@ -25,4 +28,4 @@ PKG_ASSUME_YES=-y
 PKG_UPGRADE_PARTIAL=sudo dnf upgrade --refresh --releasever=latest
 PKG_PENDING_MATCH=^[a-zA-Z0-9][^ ]*[[:space:]]
 MAINT_UNATTENDED_UPGRADE=1
-TOOLS_OPTIN=none
+TOOLS_OPTIN=jc difft shellcheck lnav

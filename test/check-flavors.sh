@@ -325,19 +325,23 @@ else
 fi
 
 # ── 6b. Amazon Linux: the dnf declaration, following the latest release ──────
-# One difference, and it has to be there: Amazon locks a box to the snapshot it was installed
-# from, so an upgrade verb without --releasever=latest reports "nothing to do" for ever. Take
-# the flag out and the file must be the dnf one exactly, so an edit to one cannot miss the other.
+# Two differences. TOOLS_OPTIN names the four tools Amazon cannot be given, where Fedora's `none`
+# would report them as failed installs. And the one that has to be there: Amazon locks a box to the snapshot it was installed
+# from, so an upgrade verb without --releasever=latest reports "nothing to do" for ever. Put both
+# back and the file must be the dnf one exactly, so an edit to one cannot miss the other.
 AMAZON=os/fedora.amazon.capabilities
-say "$AMAZON — $DNF plus --releasever=latest"
+say "$AMAZON — $DNF plus --releasever=latest and four optional tools"
 if [[ ! -r "$AMAZON" ]]; then
   note_fail "$AMAZON is missing — bootstrap.sh links it on Amazon Linux"
 else
   AMAZON_DUMP="$(cap_dump "$AMAZON")"
-  if [[ "$(sort <<<"${AMAZON_DUMP// --releasever=latest/}")" == "$(sort <<<"$DNF_DUMP")" ]]; then
-    printf '  %s\n' "identical apart from the flag"
+  AMAZON_OPTIN='TOOLS_OPTIN=jc difft shellcheck lnav'
+  grep -qxF "$AMAZON_OPTIN" "$AMAZON" || note_fail "$AMAZON: expected '$AMAZON_OPTIN' — the tools bootstrap.sh leaves out there"
+  AMAZON_AS_DNF="$(sed 's/ --releasever=latest//; s/\(TOOLS_OPTIN[^a-z]*\)jc difft shellcheck lnav/\1none/' <<<"$AMAZON_DUMP" | sort)"
+  if [[ "$AMAZON_AS_DNF" == "$(sort <<<"$DNF_DUMP")" ]]; then
+    printf '  %s\n' "identical apart from the flag and the optional tools"
   else
-    note_fail "$AMAZON differs from $DNF by more than --releasever=latest: $(diff <(sort <<<"${AMAZON_DUMP// --releasever=latest/}") <(sort <<<"$DNF_DUMP") | grep '^[<>]' | tr '\n' ' ')"
+    note_fail "$AMAZON differs from $DNF by more than that: $(diff <(printf '%s\n' "$AMAZON_AS_DNF") <(sort <<<"$DNF_DUMP") | grep '^[<>]' | tr '\n' ' ')"
   fi
   for k in PKG_REFRESH PKG_UPGRADE PKG_UPGRADE_PARTIAL PKG_COUNT_PENDING; do
     v="$(cap_get "$AMAZON_DUMP" "$k")" || v=""
