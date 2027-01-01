@@ -16,9 +16,9 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 - **The Neovim floor warning now matches the host.** On a mutable box it points to
   `dnf install neovim` (install, so it also covers an absent package); on an atomic
   (Silverblue/Kinoite/bootc) box, where `/usr` is read-only and `dnf` cannot touch it, it
-  points to the user-level `mise` route and to `rpm-ostree install` + reboot instead. The
-  atomic CI leg tracks the same Fedora release as the mutable one (bootc image bumped to
-  F45) and reads the same `# fallback:`-filtered list, so lazygit resolves there too.
+  points to the user-level `mise` route and to `rpm-ostree install` + reboot instead.
+- **The atomic-edition test runs on Fedora 44.** It was still on 42, which has been out of
+  support since 2026-05-28.
 - **`dotsync` finds this checkout wherever it was cloned**, instead of assuming
   `~/dotfiles-Fedora`.
 - **The package-name gate is green on F45 again, and shfmt still lands there.** Since
