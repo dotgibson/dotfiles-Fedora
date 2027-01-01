@@ -500,7 +500,7 @@ bootstrap_check() {
   else
     blib_warn "install/packages.txt is missing — a real run would abort here"
   fi
-  for _t in starship atuin mise lazygit yazi dust xh sd viddy tldr procs doggo sesh gron shfmt carapace op ast-grep jj ouch jnv gping watchexec; do
+  for _t in starship atuin mise yazi dust xh sd viddy tldr procs doggo sesh gron shfmt carapace op ast-grep jj ouch jnv gping watchexec; do
     command -v "$_t" >/dev/null 2>&1 || blib_say "would install: $_t"
   done
   unset _t
@@ -511,14 +511,14 @@ bootstrap_check() {
     while IFS=$'\t' read -r _t _ _how _; do
       case "$_t" in '' | '#'*) continue ;; esac
       # A self row, or a tool the loop above already printed, would only repeat itself.
-      case "$_how:$_t" in self:* | *:lazygit | *:yazi | *:viddy | *:ast-grep | *:jj | *:ouch | *:jnv | *:watchexec) continue ;; esac
+      case "$_how:$_t" in self:* | *:yazi | *:viddy | *:ast-grep | *:jj | *:ouch | *:jnv | *:watchexec) continue ;; esac
       command -v "$_t" >/dev/null 2>&1 || blib_say "would install where EPEL lacks it: $_t ($_how)"
     done <"$DOTFILES/install/el-tools.tsv"
     unset _t _how
   fi
   # The two floored tools are not in the loop above: presence is not the question for
-  # them, VERSION is. dnf resolves both on every lane and F43 clears neither, so a
-  # `command -v` line here would print nothing on exactly the box that has the problem.
+  # them, VERSION is. dnf resolves both, and a box that has not updated can hold an older
+  # build, so a `command -v` line here would print nothing on exactly the box with the problem.
   _dotfiles_ts_meets_floor "$TREESITTER_FLOOR" ||
     blib_say "would install: tree-sitter-cli >=$TREESITTER_FLOOR (cargo — the packaged CLI is below the floor, or absent)"
   if _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
@@ -994,30 +994,6 @@ bootstrap_provision() {
   # just installed — the exact probe that shipped a broken bootstrap to openSUSE
   # (dotgibson/dotfiles-core#748). Same for ~/.cargo/bin after the crate builds above.
   blib_user_bindirs_on_path
-  # lazygit isn't in Fedora's base repos — pull it from the well-known COPR. (Enterprise
-  # Linux never gets here for it: _el_tools builds it, and a miss there is already recorded.
-  # Nor does Amazon Linux, where _amzn_tools downloads it.)
-  if ! ((IS_EL || IS_AMZN)) && ! command -v lazygit >/dev/null; then
-    blib_say "lazygit (COPR atim/lazygit)"
-    # stderr stays VISIBLE on every privileged call from here down (only stdout is
-    # silenced). Hiding it is what made a mid-run sudo prompt invisible; it also hid the
-    # reason a COPR install failed.
-    if ((IS_ATOMIC)); then
-      # `dnf copr enable` needs the dnf5-plugins layer, which is not live until a reboot;
-      # the COPR repo file is one curl into the writable /etc, then lazygit layers.
-      priv sh -c "curl -fsSL 'https://copr.fedorainfracloud.org/coprs/atim/lazygit/repo/fedora-${rel}/atim-lazygit-fedora-${rel}.repo' -o /etc/yum.repos.d/_copr:copr.fedorainfracloud.org:atim:lazygit.repo" >/dev/null 2>&1 || true
-      if priv rpm-ostree install --idempotent lazygit >/dev/null; then
-        ATOMIC_STAGED=$((ATOMIC_STAGED + 1))
-      else
-        note_fail "lazygit: COPR layer failed — retry later: ${BLIB_SU:+$BLIB_SU }rpm-ostree install lazygit"
-      fi
-    else
-    priv dnf -y install dnf5-plugins >/dev/null || true
-    priv dnf -y copr enable atim/lazygit >/dev/null || true
-    priv dnf -y install lazygit >/dev/null ||
-      note_fail "lazygit: COPR install failed — retry later: ${BLIB_SU:+$BLIB_SU }dnf copr enable atim/lazygit && ${BLIB_SU:+$BLIB_SU }dnf install lazygit"
-    fi
-  fi
 
   # ── doctor-probed tools not (reliably) in Fedora repos ─────────────────────
   # Round out core-doctor's modern-CLI set. All best-effort (|| true) + presence-
@@ -1057,7 +1033,7 @@ bootstrap_provision() {
   # Each of these is a from-source Rust build costing minutes. Run them under ux_spin (which
   # keeps a live elapsed-time readout and replays the log only on failure) instead of
   # >/dev/null 2>&1, so a slow build reads as progress rather than as a wedged script.
-  # dust IS packaged (`du-dust`, F43→rawhide, binary /usr/bin/dust) and is in
+  # dust IS packaged (`du-dust`, F44→rawhide, binary /usr/bin/dust) and is in
   # install/packages.txt, so on a normal box the guard below sees it and this block is a
   # no-op. It stays as the safety net for the one case the RPM can't cover: the dnf
   # install runs with --skip-unavailable, so if du-dust ever follows sd/gron out of the
@@ -1123,15 +1099,13 @@ bootstrap_provision() {
   # tree-sitter guard would spend minutes building a crate whose ~/.cargo/bin result would
   # then permanently shadow the layered RPM. Gate on the STAGED COUNT rather than on
   # IS_ATOMIC so an atomic box that is already fully layered — counter zero, packages live
-  # — still gets probed. (The counter is also bumped by the lazygit COPR layer above, so
-  # an otherwise-current atomic box that layered only lazygit skips these too. That is a
-  # conservative false-skip on a box with a reboot pending anyway; the next run probes.)
+  # — still gets probed.
   if ((ATOMIC_STAGED)); then
     blib_say "nvim/tree-sitter floors: skipped — packages are staged for the next deployment, not live yet (re-run after the reboot)"
   else
     # tree-sitter is VERSION-guarded, not presence-guarded, and that is the whole point.
-    # `tree-sitter-cli` IS in install/packages.txt and resolves on every lane, but F43
-    # ships 0.25.10 — BELOW the floor. dnf's binary satisfies `command -v tree-sitter`, so
+    # `tree-sitter-cli` IS in install/packages.txt, but a box can hold a build BELOW the
+    # floor (F43 shipped 0.25.10). dnf's binary satisfies `command -v tree-sitter`, so
     # a presence guard like its neighbours above would skip the build and leave the box
     # below the floor in silence, with nvim-treesitter quietly broken and nothing said.
     # The fix works because blib_user_bindirs_on_path PREPENDS ~/.cargo/bin ahead of
@@ -1149,26 +1123,26 @@ bootstrap_provision() {
     fi
     # neovim: the OTHER half of the same requirement, and the half that had no guard at
     # all until #192 — packages.txt installed a `neovim` that nvim-treesitter will not
-    # load on at all on F43 (0.11.6), while the block above carefully version-checked its
+    # load on at all on F43 (0.11.6, since EOL), while the block above carefully version-checked its
     # DEPENDENCY.
     #
     # WARN-ONLY, deliberately, and the reason is not Alpine's. Alpine cannot offer a
     # fallback (upstream's releases are glibc-linked AppImages that will not run on musl);
     # glibc Fedora could. It is declined anyway: swapping the system editor mid-bootstrap
     # is a far larger intervention than adding a missing CLI, a mise shim silently changes
-    # what `nvim` means on the box, and F43 — the only affected lane — goes EOL about four
-    # weeks after F45's GA. Name the two real fixes and let the operator choose. blib_warn
+    # what `nvim` means on the box, and every supported release now clears the floor once
+    # updated. Name the real fixes and let the operator choose. blib_warn
     # and NOT note_fail: this must not fail the run, even under --strict.
     # Not on Enterprise Linux or Amazon Linux: _el_neovim and _amzn_tools install one there,
     # and record it if they could not.
     if ! ((IS_EL || IS_AMZN)) && ! _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
-      blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor (F43 ships 0.11.6; F44/F45/rawhide ship 0.12.5) — nvim-treesitter will not load. Fix: move this box to F44+, or install a newer nvim (mise use -g neovim@0.12)"
+      blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor — nvim-treesitter will not load. Fix: ${BLIB_SU:+$BLIB_SU }dnf upgrade neovim (F44 and later clear it), or install a newer nvim (mise use -g neovim@0.12)"
     fi
   fi
   # tealdeer + procs are still in install/packages.txt and still install cleanly on
-  # F43/F44, but both went orphan and neither was rebuilt for rawhide/F45 — the same
+  # F44, but both went orphan and neither was rebuilt for rawhide/F45 — the same
   # orphan→dropped path sd already finished. These two blocks are what makes that
-  # transition a non-event: on F43/F44 dnf supplies the binary and the presence guard
+  # transition a non-event: on F44 dnf supplies the binary and the presence guard
   # skips the build; from F45 on, `--skip-unavailable` drops the name from the dnf
   # transaction and cargo picks it up here. Note the tealdeer guard probes `tldr` —
   # that's the binary the crate installs, `tealdeer` is only the package name.
@@ -1186,9 +1160,9 @@ bootstrap_provision() {
   # gron was orphaned + dropped from Fedora (last in F41/42), so `dnf install gron`
   # fails on current releases — install it from source like the others above.
   _dotfiles_go_install github.com/tomnomnom/gron@latest gron
-  # shfmt is packaged through F44 only (F45/rawhide carry neither shfmt nor
-  # golang-mvdan-sh). On F43/F44 dnf supplies it and _dotfiles_go_install's presence guard
-  # skips the build; on F45+ `--skip-unavailable` drops the name and it is built here.
+  # shfmt is packaged again on F45 and rawhide after a gap, so dnf supplies it and the
+  # presence guard skips this. Kept for the next gap: `--skip-unavailable` drops a name
+  # that is missing without saying so.
   _dotfiles_go_install mvdan.cc/sh/v3/cmd/shfmt@latest shfmt
 
   # carapace: upstream's official RPM, NOT `go install`.

@@ -23,7 +23,7 @@
 # reasoning in .github/workflows/bootstrap.yml (`packages_check: dnf -q provides`).
 #
 # RUN IT WHERE THE ANSWER IS TRUE. Availability is a property of the dnf repos on this
-# box, so F43 and rawhide disagree by design. The authoritative run is the workflow
+# box, so F44 and rawhide disagree by design. The authoritative run is the workflow
 # (.github/workflows/packages.yml) in a pinned Fedora container per release; locally this
 # is a smoke test against whatever release you happen to track, which is why the release
 # in view is printed. On a non-Fedora host this skips cleanly (exit 0) rather than red —
@@ -49,8 +49,8 @@
 #   • a FLOOR unmet on rawhide is a DEAD END (exit 3): rawhide is the newest thing Fedora
 #     has, so below the floor HERE means the requirement is unsatisfiable on every Fedora
 #     there will ever be — Core's pin outran the ecosystem, or the package regressed.
-#   • a FLOOR unmet on a NUMBERED release is a documented FACT (report only): F43 ships
-#     tree-sitter-cli 0.25.10 and neovim 0.11.6, and dnf has no lever there. bootstrap.sh
+#   • a FLOOR unmet on a NUMBERED release is a documented FACT (report only): F43
+#     shipped tree-sitter-cli 0.25.10 and neovim 0.11.6, and dnf had no lever there. bootstrap.sh
 #     handles that box. Red CI would be permanent and would therefore mean nothing.
 # The floor tier is keyed on RELEASE and NOT on BLOCKING, because one knob cannot spell two
 # opposite policies. Do not add a matrix input for it either — see packages.yml.
@@ -68,7 +68,7 @@
 #              must not red the repo before it affects a supported release).
 #   RELEASE    the release label to print AND the floor tier key (packages.yml passes the
 #              matrix release). RELEASE=rawhide makes an unmet floor a FAILURE (exit 3);
-#              any other value — 43/44/45, or unset — makes it a REPORT.
+#              any other value — 44/45, or unset — makes it a REPORT.
 #
 # Usage:
 #   test/check-packages.sh                        # install/packages.txt
@@ -109,6 +109,9 @@ mapfile -t pkgs < <(sed 's/#.*//' "$manifest" | tr -d '[:blank:]' | grep -v '^$'
 # Only a line that carries a package NAME is inspected, so a `min:` inside one of this
 # manifest's prose comment blocks cannot invent a floor out of nothing.
 declare -A PKG_MIN=()
+# `# fallback: <how>` is the second annotation: bootstrap.sh builds the tool where dnf has
+# no such name, so a miss is reported and does not fail. See install/packages.txt's header.
+declare -A FALLBACK=()
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ "$line" =~ ^[[:space:]]*$ ]] && continue
@@ -117,6 +120,7 @@ while IFS= read -r line; do
   cmt="${line#*#}"
   [[ "$cmt" == "$line" ]] && continue # no inline comment on this line
   [[ "$cmt" =~ min:([0-9][0-9.]*) ]] && PKG_MIN["$name"]="${BASH_REMATCH[1]}"
+  [[ "$cmt" =~ fallback:[[:space:]]*([a-z]+) ]] && FALLBACK["$name"]="${BASH_REMATCH[1]}"
 done <"$manifest"
 
 # _ver_lt <a> <b> — true when version a sorts BELOW version b.
@@ -246,6 +250,11 @@ for p in "${pkgs[@]}"; do
   fi
   if [[ -n "${EL_COVERED[$p]:-}" ]]; then
     echo "  $p -> not in these repos; bootstrap.sh covers it (install/el-tools.tsv)"
+    continue
+  fi
+  # Enterprise Linux has its own table above, and a name must be listed there.
+  if [[ "$distro" == Fedora && -n "${FALLBACK[$p]:-}" ]]; then
+    echo "  $p -> not in these repos; bootstrap.sh covers it (${FALLBACK[$p]})"
     continue
   fi
   missing+=("$p")

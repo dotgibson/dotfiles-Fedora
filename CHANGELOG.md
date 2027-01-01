@@ -11,6 +11,16 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ## [Unreleased]
 
+### Changed
+
+- **lazygit comes from Fedora's own repositories**, which carry it from F44 on, so
+  `bootstrap.sh` no longer adds the `atim/lazygit` COPR. A box that already has the COPR
+  keeps it; `sudo dnf copr remove atim/lazygit` drops it. Enterprise Linux still builds
+  lazygit with go (#217).
+- **CI follows the supported releases:** F43 ended on 2026-12-02 and is gone from the package
+  check, and F45 (released 2026-11-03) now blocks. `shfmt` is back in F45 and is checked like
+  any other name. A name marked `# fallback:` is reported when missing, not failed (#217).
+
 ### Fixed
 
 - **`dotsync` finds this checkout wherever it was cloned**, instead of assuming

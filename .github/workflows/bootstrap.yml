@@ -51,9 +51,9 @@ jobs:
       # Verified in CI both directions: `bash` and `wget` resolve, a bogus name is REJECTED.
       # -q only silences output the resolver discards; it does not change the status.
       packages_check: dnf -q provides
-      # The filtered list prep writes above. tealdeer, procs and shfmt are orphaned at
-      # F45 (fedora:latest since 2026-10-20) and turned this gate red from 2026-11-04;
-      # they stay in install/packages.txt for F43/F44, marked `# fallback:`.
+      # The filtered list prep writes above. tealdeer and procs are orphaned at
+      # F45 (fedora:latest since 2026-11-03); they stay in install/packages.txt for F44,
+      # marked `# fallback:`.
       packages_file: /tmp/packages-resolve.txt
 
   # ── the atomic edition (Silverblue / Kinoite / bootc) — the variant's own leg ────────
