@@ -48,7 +48,8 @@ complaint="$(zsh -lic true </dev/null 2>&1 >/dev/null)"
 if [[ -z "$complaint" ]]; then ok "zsh starts without a complaint"; else bad "zsh says: $complaint"; fi
 doctor="$(zsh -lic core-doctor </dev/null 2>&1)"
 tail -n 40 <<<"$doctor"
-if grep "✗" <<<"$doctor"; then bad "core-doctor reports a missing tool"; fi
+# The first line is the legend, which has the mark in it.
+if grep -v "expected but missing" <<<"$doctor" | grep "✗"; then bad "core-doctor reports a missing tool"; fi
 if [[ "$(readlink ~/.config/zsh/os.capabilities)" == */os/fedora.amazon.capabilities ]]; then ok "Amazon's declaration is linked"; else bad "wrong declaration"; fi
 if out="$(zsh -ic 'up -n' </dev/null 2>&1)"; then ok "up -n: $(tail -n 1 <<<"$out")"; else bad "up -n: $(tail -n 20 <<<"$out")"; fi
 if zsh -ic 'alias dnfu' </dev/null 2>/dev/null | grep -q -- '--releasever=latest'; then ok "so does dnfu"; else bad "dnfu finds no updates here"; fi
