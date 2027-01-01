@@ -13,8 +13,8 @@
 # `real-bootstrap` is the one gate that is not a reusable workflow: the weekly unstubbed
 # sweep derives its legs from bootstrap.yml's callers (dotgibson/dotfiles-core#1050). The
 # fedora:latest leg IS swept, so the register reads `sweep` here; this line is for the
-# other leg. The fedora-bootc:42 caller declares `provisioner: atomic`, and the sweep skips
+# other leg. The fedora-bootc:44 caller declares `provisioner: atomic`, and the sweep skips
 # it by design — a container has no /run/ostree-booted and a writable /usr, so an unstubbed
 # run there would install down the dnf branch and read green off the wrong code.
 
-real-bootstrap none the staging verb needs a booted host; the fedora:latest leg is swept, the fedora-bootc:42 leg (provisioner: atomic) is VM-only — dotfiles-core's research-nonmutable-vm.yml covers it on demand (NON-MUTABLE-HOST-PROPOSAL.md §4.4)
+real-bootstrap none the staging verb needs a booted host; the fedora:latest leg is swept, the fedora-bootc:44 leg (provisioner: atomic) is VM-only — dotfiles-core's research-nonmutable-vm.yml covers it on demand (NON-MUTABLE-HOST-PROPOSAL.md §4.4)

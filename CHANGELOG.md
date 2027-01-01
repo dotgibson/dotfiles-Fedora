@@ -13,6 +13,8 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Fixed
 
+- **The atomic-edition test runs on Fedora 44.** It was still on 42, which has been out of
+  support since 2026-05-28.
 - **`dotsync` finds this checkout wherever it was cloned**, instead of assuming
   `~/dotfiles-Fedora`.
 - **The package-name gate is green on F45 again, and shfmt still lands there.** Since

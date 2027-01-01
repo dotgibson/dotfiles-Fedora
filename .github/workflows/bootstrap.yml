@@ -78,7 +78,9 @@ jobs:
   atomic:
     uses: dotgibson/dotfiles-core/.github/workflows/bootstrap-test.yml@v7
     with:
-      image: quay.io/fedora/fedora-bootc:42
+      # 44, not the newest: packages_check below reads the unfiltered list, and F45 no longer
+      # ships the names marked `# fallback:`. Move it on when F44 nears its end of life.
+      image: quay.io/fedora/fedora-bootc:44
       # The second half of the prep is the bootc image's, not Fedora's. On an ostree/bootc
       # image /root is a symlink into /var (var/roothome), and a container has not booted:
       # nothing ran systemd-tmpfiles, so the target does not exist and the link dangles.
