@@ -56,12 +56,13 @@ BOOTSTRAP_OS=fedora # → blib_link_os_layer: os/fedora.{zsh,conf,gitconfig,capa
 bootstrap_usage() {
   cat <<'EOF'
 bootstrap.sh — provision a Fedora box (Workstation, Server, or WSL) and wire up dotfiles.
-Also runs on Enterprise Linux 9 and 10: RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream.
+Also runs on Enterprise Linux 9 and 10 (RHEL, Rocky, AlmaLinux, Oracle Linux, CentOS Stream)
+and on Amazon Linux 2023.
 Idempotent: safe to re-run.
 
   ./bootstrap.sh --no-flatpak     skip Flathub/GUI apps (WSL, headless/server boxes)
   ./bootstrap.sh --home-only      everything in your home folder, no admin rights (Bazzite)
-  ./bootstrap.sh --force-os       run on another Fedora-LIKE distro (Nobara, Amazon Linux, EL 8)
+  ./bootstrap.sh --force-os       run on another Fedora-LIKE distro (Nobara, EL 8)
 
 Env:
   BLIB_SU   privilege escalator; auto-resolved (empty as root, else sudo, else doas).
@@ -217,6 +218,20 @@ rhel | rocky | almalinux | ol | centos)
   ;;
 esac
 
+# ── Amazon Linux 2023? ────────────────────────────────────────────────────────
+# Says ID_LIKE="fedora", but has neither RPM Fusion nor EPEL, and its own repositories lack
+# half the list. So: dnf for what they have, then _amzn_tools for the rest. The version is
+# matched exactly: Amazon Linux 2 has no dnf, and its glibc is too old for current Neovim.
+IS_AMZN=0
+if [[ "$OS_ID" == amzn && "$(_osr_field VERSION_ID)" == 2023 ]]; then IS_AMZN=1; fi
+
+amzn_guard() {
+  if ((${BLIB_DESKTOP:-0})) && ! ((BLIB_LINKS_ONLY)); then
+    echo "--desktop is Fedora-only: Amazon Linux does not package i3. Re-run without it." >&2
+    exit 1
+  fi
+}
+
 el_guard() {
   if ((EL_VER < 9)) && ! ((FORCE_OS)); then
     echo "Enterprise Linux 9 and 10 are supported; this box reports ID=$OS_ID, major version $EL_VER." >&2
@@ -238,6 +253,10 @@ el_guard() {
 os_guard() {
   if ((IS_EL)); then
     el_guard
+    return 0
+  fi
+  if ((IS_AMZN)); then
+    amzn_guard
     return 0
   fi
   if [[ "$OS_ID" != fedora ]]; then
@@ -315,6 +334,78 @@ el_pkgs() {
   _list=("${out[@]}")
 }
 
+# amzn_pkgs <array-name> — rewrite the package list for Amazon Linux 2023, in place.
+#   out: neovim and tree-sitter-cli (_amzn_tools and cargo supply them; Amazon's extra
+#        repository has Neovim 0.8); curl where a curl already works (curl-minimal conflicts
+#        with it); the clipboard tools and Flatpak, which are for a screen this box lacks.
+#   in:  what the downloads and the go builds need, and chsh, which is a package of its own.
+amzn_pkgs() {
+  local -n _names="$1"
+  local -a out=(golang unzip tar gzip xz util-linux-user)
+  local p
+  for p in "${_names[@]}"; do
+    case "$p" in
+    neovim | tree-sitter-cli | wl-clipboard | xclip | flatpak) continue ;;
+    curl) if command -v curl >/dev/null 2>&1; then continue; fi ;;
+    esac
+    out+=("$p")
+  done
+  _names=("${out[@]}")
+}
+
+# _amzn_tools — Core's pinned, SHA-256-checked downloads for every tool dnf left out, into
+# ~/.local/bin: the list --home-only uses. Its library turns every admin step into a refusal,
+# so it is loaded in a subshell, and what it could not do is carried back into the ledger.
+_amzn_tools() {
+  local notes line n="${#BLIB_FAILED[@]}"
+  notes="$(mktemp)" || return 0
+  (
+    # shellcheck source=core/lib/home-lib.sh
+    source "$DOTFILES/core/lib/home-lib.sh"
+    blib_install_home_tools
+    printf '%s\n' "${BLIB_FAILED[@]:n}" >"$notes"
+  )
+  while IFS= read -r line; do
+    # Expected: the pinned tree-sitter needs glibc 2.35 and this box has 2.34. The
+    # version-floor block below builds it with cargo, and reports it if that fails.
+    case "$line" in '' | 'tree-sitter '*'does not start'*) continue ;; esac
+    BLIB_FAILED+=("$line")
+  done <"$notes"
+  rm -f "$notes"
+  hash -r
+  blib_user_bindirs_on_path
+  # Core pins no ARM build of this one.
+  if ! command -v git-absorb >/dev/null && command -v cargo >/dev/null; then
+    ux_spin "git-absorb (cargo — no pinned download for $(uname -m))" cargo_install --locked git-absorb ||
+      note_fail "git-absorb: cargo build failed (log above) — retry later: cargo install --locked git-absorb"
+  fi
+}
+
+# _amzn_report <name>… — the packages still without a command once everything has run. Not a
+# failure: no re-run can fix it, only a repository this box does not have enabled.
+_amzn_report() {
+  local p bin
+  local -a left=()
+  for p in "$@"; do
+    case "$p" in
+    fd-find) bin=fd ;;
+    ripgrep) bin=rg ;;
+    git-delta) bin="delta" ;;
+    tealdeer) bin=tldr ;;
+    du-dust) bin=dust ;;
+    difftastic) bin=difft ;;
+    ShellCheck) bin=shellcheck ;;
+    *) bin="$p" ;;
+    esac
+    command -v "$bin" >/dev/null 2>&1 || rpm -q --whatprovides "$p" >/dev/null 2>&1 || left+=("$p")
+  done
+  ((${#left[@]})) || return 0
+  blib_warn "Amazon Linux's repositories do not have these, so they are not installed: ${left[*]}"
+  # Not enabled for the user: AWS gives it no security tracking, and it replaces the system zlib.
+  rpm -q spal-release >/dev/null 2>&1 ||
+    blib_say "Amazon's extra repository has some of them: ${BLIB_SU:+$BLIB_SU }dnf install spal-release, then re-run"
+}
+
 # el_repos — EPEL plus CRB, the build repo EPEL's packages depend on. Each vendor names them
 # differently. Best-effort: without them the box still gets the AppStream half.
 el_repos() {
@@ -389,6 +480,8 @@ bootstrap_check() {
   [[ "${BLIB_DRY:-0}" != 0 ]] || return 0 # unset on a real run under set -u; the lib reads it the same way
   if ((IS_EL)); then
     blib_say "would refresh dnf metadata and enable EPEL + CRB (Enterprise Linux $EL_VER)"
+  elif ((IS_AMZN)); then
+    blib_say "would refresh dnf metadata (Amazon Linux 2023: no extra repositories)"
   elif ((IS_ATOMIC)); then
     blib_say "atomic edition: would layer RPM Fusion (free + nonfree) with rpm-ostree"
   else
@@ -398,6 +491,7 @@ bootstrap_check() {
     _dry_pkgs=()
     mapfile -t _dry_pkgs < <(blib_read_pkgs "$DOTFILES/install/packages.txt")
     if ((IS_EL)); then el_pkgs _dry_pkgs; fi
+    if ((IS_AMZN)); then amzn_pkgs _dry_pkgs; fi
     if ((IS_ATOMIC)); then
       blib_say "would rpm-ostree install --idempotent ${#_dry_pkgs[@]} packages into the NEXT deployment (live after a reboot): ${_dry_pkgs[*]}"
     else
@@ -410,6 +504,9 @@ bootstrap_check() {
     command -v "$_t" >/dev/null 2>&1 || blib_say "would install: $_t"
   done
   unset _t
+  if ((IS_AMZN)); then
+    blib_say "would download each tool dnf does not have from Core's pinned list (sha256-checked → ~/.local/bin)"
+  fi
   if ((IS_EL)); then
     while IFS=$'\t' read -r _t _ _how _; do
       case "$_t" in '' | '#'*) continue ;; esac
@@ -428,6 +525,8 @@ bootstrap_check() {
     :
   elif ((IS_EL)); then
     blib_say "would install: neovim $EL_NVIM_VERSION (upstream's build, sha256-checked → ~/.local/opt/nvim)"
+  elif ((IS_AMZN)); then
+    blib_say "would install: neovim (upstream's build, from the same pinned list)"
   else
     blib_say "would warn: neovim is below the >=$NEOVIM_FLOOR floor nvim-treesitter needs (no automatic fix — see the warning at the end of a real run)"
   fi
@@ -640,11 +739,11 @@ bootstrap_provision() {
     priv dnf -y makecache >/dev/null
   fi
   # RPM Fusion is Fedora's here. Nothing in install/packages.txt comes from it, so an
-  # Enterprise Linux box is not given a third-party repo it does not need; and where
-  # %fedora does not expand (Amazon Linux) there is no release to ask for.
+  # Enterprise Linux box is not given a third-party repo it does not need. Amazon Linux must
+  # be named: %fedora expands there, to 34, the release it was branched from.
   if ((IS_EL)); then
     el_repos
-  elif ! ((IS_ATOMIC)) && [[ "$rel" =~ ^[0-9]+$ ]]; then
+  elif ! ((IS_ATOMIC || IS_AMZN)) && [[ "$rel" =~ ^[0-9]+$ ]]; then
     blib_say "RPM Fusion (free + nonfree)"
     priv dnf -y install \
       "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${rel}.noarch.rpm" \
@@ -663,6 +762,7 @@ bootstrap_provision() {
   fi
   mapfile -t pkgs < <(blib_read_pkgs "$DOTFILES/install/packages.txt")
   if ((IS_EL)); then el_pkgs pkgs; fi
+  if ((IS_AMZN)); then amzn_pkgs pkgs; fi
   # dnf5 fails the WHOLE transaction if any single requested pkg is unavailable
   # (and is fussy about already-installed ones) — dnf_install_available makes the
   # bulk install resilient: missing names are skipped instead of aborting.
@@ -705,6 +805,8 @@ bootstrap_provision() {
     _el_tools
     _el_neovim
   fi
+  # First among the fallbacks: each block below skips a tool that is already on PATH.
+  if ((IS_AMZN)); then _amzn_tools; fi
 
   # ── upstream installers: tools not reliably packaged on Fedora ──────────────
   # These three are a deliberate, documented trust decision (see SECURITY.md): we execute
@@ -893,8 +995,9 @@ bootstrap_provision() {
   # (dotgibson/dotfiles-core#748). Same for ~/.cargo/bin after the crate builds above.
   blib_user_bindirs_on_path
   # lazygit isn't in Fedora's base repos — pull it from the well-known COPR. (Enterprise
-  # Linux never gets here for it: _el_tools builds it, and a miss there is already recorded.)
-  if ! ((IS_EL)) && ! command -v lazygit >/dev/null; then
+  # Linux never gets here for it: _el_tools builds it, and a miss there is already recorded.
+  # Nor does Amazon Linux, where _amzn_tools downloads it.)
+  if ! ((IS_EL || IS_AMZN)) && ! command -v lazygit >/dev/null; then
     blib_say "lazygit (COPR atim/lazygit)"
     # stderr stays VISIBLE on every privileged call from here down (only stdout is
     # silenced). Hiding it is what made a mid-run sudo prompt invisible; it also hid the
@@ -930,8 +1033,12 @@ bootstrap_provision() {
     local gobin="$HOME/.local/bin"
     mkdir -p "$gobin" 2>/dev/null || true
     if command -v go >/dev/null 2>&1; then
-      GOBIN="$gobin" ux_spin "$2 (go install)" go install "$1" ||
-        note_fail "$2: go install failed — retry later: GOBIN=$gobin go install $1"
+      # GOTOOLCHAIN=auto: a distro's Go is set to refuse a module that asks for a newer one
+      # (doggo wants 1.27.5, Amazon Linux has 1.26). With auto, go fetches that toolchain
+      # itself, and will only do so checked against Go's public checksum database, which
+      # Amazon's build also turns off.
+      GOTOOLCHAIN=auto GOSUMDB=sum.golang.org GOBIN="$gobin" ux_spin "$2 (go install)" go install "$1" ||
+        note_fail "$2: go install failed — retry later: GOTOOLCHAIN=auto GOSUMDB=sum.golang.org GOBIN=$gobin go install $1"
     elif command -v mise >/dev/null 2>&1; then
       # The toolchain is installed EXPLICITLY first; `mise exec go@latest` does not fetch it.
       # Core's mise/config.toml sets `auto_install = false` (explicit installs only), and
@@ -1052,8 +1159,9 @@ bootstrap_provision() {
     # what `nvim` means on the box, and F43 — the only affected lane — goes EOL about four
     # weeks after F45's GA. Name the two real fixes and let the operator choose. blib_warn
     # and NOT note_fail: this must not fail the run, even under --strict.
-    # Not on Enterprise Linux: _el_neovim installs one there, and records it if it could not.
-    if ! ((IS_EL)) && ! _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
+    # Not on Enterprise Linux or Amazon Linux: _el_neovim and _amzn_tools install one there,
+    # and record it if they could not.
+    if ! ((IS_EL || IS_AMZN)) && ! _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
       blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor (F43 ships 0.11.6; F44/F45/rawhide ship 0.12.5) — nvim-treesitter will not load. Fix: move this box to F44+, or install a newer nvim (mise use -g neovim@0.12)"
     fi
   fi
@@ -1277,7 +1385,9 @@ REPO
     fi
   fi
 
-  if ((DO_FLATPAK)) && ! ((IS_WSL)); then
+  if ((IS_AMZN)); then _amzn_report "${pkgs[@]}"; fi
+
+  if ((DO_FLATPAK)) && ! ((IS_WSL || IS_AMZN)); then
     blib_say "Flathub"
     # Under priv, like dnf above (dotfiles-Arch#199). Without --user this is a SYSTEM
     # remote, which flatpak authorizes through polkit — and a headless/SSH box has no
@@ -1300,6 +1410,9 @@ bootstrap_wire_pre_loader() {
   if ((IS_ATOMIC)); then
     blib_say "atomic edition detected — using the rpm-ostree capability declaration (staged install/upgrade, reboot applies)"
     blib_link "$DOTFILES/os/fedora.atomic.capabilities" "$CONFIG/zsh/os.capabilities"
+  elif ((IS_AMZN)) && blib_want zsh; then
+    blib_say "Amazon Linux — using its capability declaration (upgrades follow the latest release)"
+    blib_link "$DOTFILES/os/fedora.amazon.capabilities" "$CONFIG/zsh/os.capabilities"
   fi
 }
 

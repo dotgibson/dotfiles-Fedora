@@ -151,7 +151,7 @@ changes nothing:
 | `--desktop`         | Also install the i3 desktop, reached over RDP                      |
 | `--only` / `--skip` | Restrict wiring to module groups: `zsh nvim tmux git prompt tools` |
 | `--strict`          | Exit non-zero if any best-effort step failed                       |
-| `--force-os`        | Allow another Fedora-*like* distro (Nobara, Amazon Linux, EL 8)    |
+| `--force-os`        | Allow another Fedora-*like* distro (Nobara, EL 8)                  |
 
 **On Bazzite**, or any Fedora or Enterprise Linux box where you have no admin rights, run
 `./bootstrap.sh --home-only`. It downloads the tools into `~/.local`, checks each one's
@@ -163,6 +163,11 @@ with no flag. There the bootstrap enables EPEL and CRB instead of RPM Fusion, an
 they lack from the sources in `install/el-tools.tsv`. Neovim comes from upstream's own
 release, checksum-verified, because EPEL's is too old. `--desktop` is Fedora-only, and an
 image-mode (bootc) RHEL gets `--links-only`.
+
+**Amazon Linux 2023** works with no flag too. Its own repositories have about half the tools;
+the rest are downloaded into `~/.local/bin`, each checked against a pinned SHA-256. At the end
+the bootstrap names the few it could not get. Amazon locks a machine to the package snapshot it
+was installed from, so there `up` asks for the latest one. `--desktop` is not offered.
 
 It needs root only to install packages, and resolves that once — running as root
 (a container, a WSL first boot) works with no `sudo` installed at all. Existing files
@@ -185,6 +190,8 @@ prompt — comes from vendored Core; this repo owns the Fedora specifics:
 - `os/fedora.capabilities` / `os/fedora.atomic.capabilities` — the dnf and rpm-ostree
   declarations Core's `up`, update nudge and maint runner dispatch through; `bootstrap.sh`
   links whichever matches the box, and `test/check-flavors.sh` gates the delta between them
+- `os/fedora.amazon.capabilities` — the same for Amazon Linux, where upgrades must name the
+  latest release
 - `os/fedora.conf` / `os/fedora.gitconfig` — the tmux + git OS overlays
 - `wsl/wsl.conf` — the WSL boot config (systemd, default user, interop)
 - `aliases.md` — the Fedora alias cheat sheet (dotfiles-core's

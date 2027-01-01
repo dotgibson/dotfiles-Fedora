@@ -76,7 +76,11 @@ else
   alias dnfi='sudo dnf install'
 fi
 alias dnfs='dnf search'
-alias dnfu='sudo dnf upgrade --refresh'
+if (( $+functions[_core_cap] )) && [[ "$(_core_cap PKG_UPGRADE)" == *--releasever=latest* ]]; then
+  alias dnfu='sudo dnf upgrade --refresh --releasever=latest'   # Amazon Linux: a plain upgrade finds nothing
+else
+  alias dnfu='sudo dnf upgrade --refresh'
+fi
 alias dnfr='sudo dnf remove'
 alias dnfh='dnf history'              # transaction history — undo-able installs
 alias dnfwhat='dnf provides'         # which package owns a file/command

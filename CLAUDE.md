@@ -33,6 +33,10 @@ What belongs **here** is only the OS-native layer: the `dnf` package list, clipb
 - `os/fedora.capabilities`, `os/fedora.atomic.capabilities` — the dnf and the rpm-ostree
   (Silverblue / Kinoite / bootc) declarations; `bootstrap.sh` links the one that matches the
   box, and `test/check-flavors.sh` gates the delta between them
+- `os/fedora.amazon.capabilities` — Amazon Linux 2023: the dnf declaration plus
+  `--releasever=latest`, because Amazon locks a box to one snapshot. Its tier (`IS_AMZN`) takes
+  from dnf what is there, then Core's pinned home-folder list (`_amzn_tools`); `test/amazon/` +
+  `.github/workflows/amazon.yml` do a real install
 - `bootstrap.sh` — provisions (dnf, or `rpm-ostree` layering on an atomic host) and
   symlinks Core + OS files into place
 - `test/` — the repo's own suite (`make suite`): the flavour-pair test + the package resolver
