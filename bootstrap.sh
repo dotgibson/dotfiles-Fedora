@@ -1135,8 +1135,16 @@ bootstrap_provision() {
     # and NOT note_fail: this must not fail the run, even under --strict.
     # Not on Enterprise Linux or Amazon Linux: _el_neovim and _amzn_tools install one there,
     # and record it if they could not.
+    # The remedy differs by host: a mutable box takes `dnf install neovim` (install, not
+    # upgrade, so it also covers the absent case the warn condition allows). An atomic box
+    # has a read-only /usr, so `dnf` cannot touch it — point there at the user-level mise
+    # route (no root, no reboot) and the rpm-ostree + reboot system route instead.
     if ! ((IS_EL || IS_AMZN)) && ! _dotfiles_nvim_meets_floor "$NEOVIM_FLOOR"; then
-      blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor — nvim-treesitter will not load. Fix: ${BLIB_SU:+$BLIB_SU }dnf upgrade neovim (F44 and later clear it), or install a newer nvim (mise use -g neovim@0.12)"
+      if ((IS_ATOMIC)); then
+        blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor — nvim-treesitter will not load. On this atomic host: mise use -g neovim@0.12 (user-level, no reboot), or ${BLIB_SU:+$BLIB_SU }rpm-ostree install neovim then reboot (F44 and later clear the floor)"
+      else
+        blib_warn "neovim is absent or below nvim-treesitter's >=$NEOVIM_FLOOR floor — nvim-treesitter will not load. Fix: ${BLIB_SU:+$BLIB_SU }dnf install neovim (F44 and later clear it), or install a newer nvim (mise use -g neovim@0.12)"
+      fi
     fi
   fi
   # tealdeer + procs are still in install/packages.txt and still install cleanly on

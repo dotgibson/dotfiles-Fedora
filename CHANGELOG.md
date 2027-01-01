@@ -11,18 +11,14 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ## [Unreleased]
 
-### Changed
-
-- **lazygit comes from Fedora's own repositories**, which carry it from F44 on, so
-  `bootstrap.sh` no longer adds the `atim/lazygit` COPR. A box that already has the COPR
-  keeps it; `sudo dnf copr remove atim/lazygit` drops it. Enterprise Linux still builds
-  lazygit with go (#217).
-- **CI follows the supported releases:** F43 ended on 2026-12-02 and is gone from the package
-  check, and F45 (released 2026-11-03) now blocks. `shfmt` is back in F45 and is checked like
-  any other name. A name marked `# fallback:` is reported when missing, not failed (#217).
-
 ### Fixed
 
+- **The Neovim floor warning now matches the host.** On a mutable box it points to
+  `dnf install neovim` (install, so it also covers an absent package); on an atomic
+  (Silverblue/Kinoite/bootc) box, where `/usr` is read-only and `dnf` cannot touch it, it
+  points to the user-level `mise` route and to `rpm-ostree install` + reboot instead. The
+  atomic CI leg tracks the same Fedora release as the mutable one (bootc image bumped to
+  F45) and reads the same `# fallback:`-filtered list, so lazygit resolves there too.
 - **`dotsync` finds this checkout wherever it was cloned**, instead of assuming
   `~/dotfiles-Fedora`.
 - **The package-name gate is green on F45 again, and shfmt still lands there.** Since
@@ -316,6 +312,13 @@ project uses [Conventional Commits](https://www.conventionalcommits.org/). Relea
 
 ### Changed
 
+- **lazygit comes from Fedora's own repositories**, which carry it from F44 on, so
+  `bootstrap.sh` no longer adds the `atim/lazygit` COPR. A box that already has the COPR
+  keeps it; `sudo dnf copr remove atim/lazygit` drops it. Enterprise Linux still builds
+  lazygit with go (#217).
+- **CI follows the supported releases:** F43 ended on 2026-12-02 and is gone from the package
+  check, and F45 (released 2026-11-03) now blocks. `shfmt` is back in F45 and is checked like
+  any other name. A name marked `# fallback:` is reported when missing, not failed (#217).
 - **This repo is now community-maintained.** It still receives every Core release, but
   new tools and features land first on dotfiles-MacBook, dotfiles-Windows and
   dotfiles-Debian. The README opens with a note saying so.
